@@ -2,16 +2,35 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Upload, Trash2, Loader2, ImagePlus, Plus } from "lucide-react";
+import {
+  Upload,
+  Trash2,
+  Loader2,
+  ImagePlus,
+  Plus,
+  Sparkles,
+  Images,
+  X,
+} from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import PastorSidebar from "@/components/PastorSidebar";
 
 type GalleryItem = {
   id: string;
   title: string;
+  event_name?: string | null;
   image_url: string;
+  is_banner?: boolean | null;
   created_at: string;
 };
+
+const eventSuggestions = [
+  "Children's Day Retreat",
+  "Sunday Worship Service",
+  "Youth Fellowship",
+  "Church Dedication",
+  "Special Prayer & Fasting",
+];
 
 export default function PastorGalleryPage() {
   const router = useRouter();
@@ -19,8 +38,10 @@ export default function PastorGalleryPage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
 
-  const [title, setTitle] = useState("");
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [eventName, setEventName] = useState("");
+  const [bannerTitle, setBannerTitle] = useState("");
+  const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [momentFiles, setMomentFiles] = useState<File[]>([]);
 
   useEffect(() => {
     checkUser();
@@ -48,52 +69,112 @@ export default function PastorGalleryPage() {
     setLoading(false);
   }
 
-  async function handleUpload(e: React.FormEvent) {
-    e.preventDefault();
-    if (!title.trim() || !imageFile) {
-      alert("Please enter a title and select an image file.");
-      return;
-    }
+  async function uploadSingleFile(file: File, folder: string) {
+    const fileExt = file.name.split(".").pop() || "jpg";
+    const safeName = `${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2, 8)}.${fileExt}`;
+    const filePath = `gallery/${folder}/${safeName}`;
 
-    setUploading(true);
-
-    const fileExt = imageFile.name.split(".").pop();
-    const fileName = `${Date.now()}.${fileExt}`;
-    const filePath = `gallery/${fileName}`;
-
-    // Upload to Storage bucket ('promises' or 'gallery')
     const { error: uploadError } = await supabase.storage
       .from("promises")
-      .upload(filePath, imageFile, { upsert: true });
+      .upload(filePath, file, { upsert: true });
 
     if (uploadError) {
-      alert("Error uploading image: " + uploadError.message);
-      setUploading(false);
-      return;
+      throw new Error(uploadError.message);
     }
 
     const { data: publicUrlData } = supabase.storage
       .from("promises")
       .getPublicUrl(filePath);
 
-    const imageUrl = publicUrlData.publicUrl;
+    return publicUrlData.publicUrl;
+  }
 
-    // Save record to table
-    const { error: insertError } = await supabase.from("gallery").insert({
-      title: title.trim(),
-      image_url: imageUrl,
-    });
+  const handleMomentFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files) return;
+    const picked = Array.from(e.target.files);
+    setMomentFiles((prev) => [...prev, ...picked]);
+    e.target.value = "";
+  };
 
-    if (insertError) {
-      alert("Error saving record: " + insertError.message);
-    } else {
-      alert("Gallery photo published successfully!");
-      setTitle("");
-      setImageFile(null);
-      fetchGallery();
+  const removeMomentFile = (index: number) => {
+    setMomentFiles((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  async function handleUpload(e: React.FormEvent) {
+    e.preventDefault();
+
+    const cleanEvent = eventName.trim();
+    if (!cleanEvent) {
+      alert("Please enter an Event Name (e.g. Children's Day Retreat).");
+      return;
     }
 
-    setUploading(false);
+    if (!bannerFile && momentFiles.length === 0) {
+      alert("Please select a Banner image or at least one Event Moment photo.");
+      return;
+    }
+
+    setUploading(true);
+
+    try {
+      const rowsToInsert: {
+        event_name: string;
+        title: string;
+        image_url: string;
+        is_banner: boolean;
+      }[] = [];
+
+      if (bannerFile) {
+        const bannerUrl = await uploadSingleFile(bannerFile, "banners");
+        rowsToInsert.push({
+          event_name: cleanEvent,
+          title: bannerTitle.trim() || `${cleanEvent} — Event Banner`,
+          image_url: bannerUrl,
+          is_banner: true,
+        });
+      }
+
+      for (let i = 0; i < momentFiles.length; i++) {
+        const file = momentFiles[i];
+        const momentUrl = await uploadSingleFile(file, "moments");
+        const cleanFileTitle = file.name
+          .replace(/\.[^/.]+$/, "")
+          .replace(/[-_]+/g, " ");
+
+        rowsToInsert.push({
+          event_name: cleanEvent,
+          title: `${cleanEvent} — ${cleanFileTitle || `Moment ${i + 1}`}`,
+          image_url: momentUrl,
+          is_banner: false,
+        });
+      }
+
+      const { error: insertError } = await supabase
+        .from("gallery")
+        .insert(rowsToInsert);
+
+      if (insertError) {
+        throw new Error(insertError.message);
+      }
+
+      alert(
+        `Published ${rowsToInsert.length} ${
+          rowsToInsert.length === 1 ? "photo" : "photos"
+        } under "${cleanEvent}"!`
+      );
+      setBannerTitle("");
+      setBannerFile(null);
+      setMomentFiles([]);
+      fetchGallery();
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to upload photos.";
+      alert("Error: " + message);
+    } finally {
+      setUploading(false);
+    }
   }
 
   async function handleDelete(id: string) {
@@ -111,47 +192,126 @@ export default function PastorGalleryPage() {
     <PastorSidebar>
       <div className="mb-8">
         <h1 className="font-[var(--font-playfair)] text-3xl font-bold text-[#151512]">
-          Manage Gallery Photos
+          Manage Event Gallery Books
         </h1>
         <p className="mt-1 text-sm text-gray-500">
-          Upload and remove photos displayed in the homepage gallery section.
+          Add an event banner first, followed by multiple related event photos
+          that flip like book pages.
         </p>
       </div>
 
       {/* UPLOAD FORM */}
       <div className="mb-10 rounded-2xl border border-[#d4af37]/30 bg-white p-6 md:p-8 shadow-sm">
-        <h2 className="text-xl font-bold text-[#151512] mb-4">Add New Photo</h2>
+        <h2 className="text-xl font-bold text-[#151512] mb-5">
+          Add Event Banner &amp; Moment Photos
+        </h2>
 
-        <form onSubmit={handleUpload} className="space-y-5">
+        <form onSubmit={handleUpload} className="space-y-6">
           <div>
             <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#151512]">
-              Photo Title / Caption
+              Event Name
             </label>
             <input
               type="text"
               required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Sunday Worship Service"
+              list="event-name-options"
+              value={eventName}
+              onChange={(e) => setEventName(e.target.value)}
+              placeholder="e.g. Children's Day Retreat"
               className="w-full rounded-lg border border-black/15 bg-[#faf8f2] px-4 py-3 text-sm outline-none focus:border-[#d4af37] focus:bg-white transition"
             />
+            <datalist id="event-name-options">
+              {eventSuggestions.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
           </div>
 
-          <div>
-            <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#151512]">
-              Image File
-            </label>
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#d4af37]/50 bg-[#faf8f2] p-6 text-sm font-semibold text-[#151512] hover:bg-[#fffaf0] transition">
-              <Upload size={20} className="text-[#8b1e1e]" />
-              {imageFile ? imageFile.name : "Choose Photo from Computer"}
+          {/* 1. EVENT BANNER */}
+          <div className="rounded-xl border border-[#8b1e1e]/20 bg-[#faf8f2] p-4 sm:p-5 space-y-4">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#8b1e1e]">
+              <Sparkles size={15} />
+              <span>1. Event Banner Image (Book First Page)</span>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-[#151512]">
+                Banner Title (Optional)
+              </label>
+              <input
+                type="text"
+                value={bannerTitle}
+                onChange={(e) => setBannerTitle(e.target.value)}
+                placeholder="e.g. Children's Day Retreat — Special Gathering"
+                className="w-full rounded-lg border border-black/15 bg-white px-4 py-2.5 text-sm outline-none focus:border-[#d4af37] transition"
+              />
+            </div>
+
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#8b1e1e]/40 bg-white p-5 text-sm font-semibold text-[#151512] hover:bg-[#fffaf0] transition">
+              <Upload size={19} className="text-[#8b1e1e]" />
+              {bannerFile
+                ? `Banner: ${bannerFile.name}`
+                : "Choose Event Banner Photo"}
               <input
                 type="file"
                 accept="image/*"
-                required
                 className="hidden"
-                onChange={(e) => setImageFile(e.target.files?.[0] || null)}
+                onChange={(e) => setBannerFile(e.target.files?.[0] || null)}
               />
             </label>
+          </div>
+
+          {/* 2. EVENT RELATED MOMENT PHOTOS */}
+          <div className="rounded-xl border border-[#d4af37]/40 bg-[#faf8f2] p-4 sm:p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#9b751b]">
+                <Images size={15} />
+                <span>2. Event Related Photos (Next Book Pages)</span>
+              </div>
+              {momentFiles.length > 0 && (
+                <span className="rounded-full bg-[#8b1e1e] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                  {momentFiles.length} selected
+                </span>
+              )}
+            </div>
+
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#d4af37] bg-white p-6 text-sm font-semibold text-[#151512] hover:bg-[#fffaf0] transition">
+              <Upload size={20} className="text-[#9b751b]" />
+              <span>Select Multiple Event Moment Photos</span>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                className="hidden"
+                onChange={handleMomentFilesChange}
+              />
+            </label>
+
+            {momentFiles.length > 0 && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 pt-1">
+                {momentFiles.map((file, idx) => (
+                  <div
+                    key={`${file.name}-${idx}`}
+                    className="relative rounded-lg border border-black/10 bg-white p-2 shadow-2xs"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => removeMomentFile(idx)}
+                      aria-label="Remove photo"
+                      className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white hover:bg-red-600"
+                    >
+                      <X size={13} />
+                    </button>
+                    <p className="text-[10px] font-bold text-[#8b1e1e]">
+                      Page {idx + 2}
+                    </p>
+                    <p className="mt-0.5 truncate text-xs font-medium text-[#151512]">
+                      {file.name}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <button
@@ -162,12 +322,12 @@ export default function PastorGalleryPage() {
             {uploading ? (
               <>
                 <Loader2 className="animate-spin" size={18} />
-                Uploading Photo...
+                Uploading Event Banner &amp; Photos...
               </>
             ) : (
               <>
                 <Plus size={18} />
-                Publish to Gallery
+                Publish Event Book to Gallery
               </>
             )}
           </button>
@@ -175,7 +335,9 @@ export default function PastorGalleryPage() {
       </div>
 
       {/* EXISTING ITEMS GRID */}
-      <h2 className="text-xl font-bold text-[#151512] mb-4">Uploaded Gallery Photos</h2>
+      <h2 className="text-xl font-bold text-[#151512] mb-4">
+        Uploaded Event Photos
+      </h2>
 
       {loading ? (
         <div className="flex justify-center py-20">
@@ -199,7 +361,23 @@ export default function PastorGalleryPage() {
                   alt={item.title}
                   className="h-40 w-full object-cover rounded-lg"
                 />
-                <p className="mt-3 text-sm font-bold text-[#151512] truncate">
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  {item.event_name && (
+                    <span className="inline-block rounded-sm bg-[#8b1e1e]/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#8b1e1e]">
+                      {item.event_name}
+                    </span>
+                  )}
+                  <span
+                    className={`inline-block rounded-sm px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                      item.is_banner
+                        ? "bg-[#d4af37]/25 text-[#9b751b]"
+                        : "bg-gray-100 text-gray-600"
+                    }`}
+                  >
+                    {item.is_banner ? "Banner (Page 1)" : "Moment Photo"}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-sm font-bold text-[#151512] truncate">
                   {item.title}
                 </p>
               </div>

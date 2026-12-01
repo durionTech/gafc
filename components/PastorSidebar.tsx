@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
@@ -17,16 +17,27 @@ import {
   ShieldCheck,
   ArrowLeft,
   ImagePlus,
+  Newspaper,
+  Loader2,
 } from "lucide-react";
 
 export default function PastorSidebar({ children }: { children?: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+
+  // UI guard only: the database policies are what protect the data.
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) setSignedIn(true);
+      else router.replace("/pastor-portal");
+    });
+  }, [router]);
 
   const logout = async () => {
     await supabase.auth.signOut();
-    router.push("/admin/login");
+    router.push("/pastor-portal");
   };
 
   const navItems = [
@@ -60,7 +71,20 @@ export default function PastorSidebar({ children }: { children?: React.ReactNode
       href: "/pastor-portal/gallery",
       icon: ImagePlus,
     },
+    {
+      name: "Blogs & Articles",
+      href: "/pastor-portal/blogs",
+      icon: Newspaper,
+    },
   ];
+
+  if (!signedIn) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#faf8f2]">
+        <Loader2 className="animate-spin text-[#8b1e1e]" size={32} aria-label="Checking sign-in" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#faf8f2] flex flex-col md:flex-row overflow-hidden">
@@ -80,6 +104,8 @@ export default function PastorSidebar({ children }: { children?: React.ReactNode
 
         <button
           onClick={() => setSidebarOpen(!sidebarOpen)}
+          aria-label={sidebarOpen ? "Close menu" : "Open menu"}
+          aria-expanded={sidebarOpen}
           className="rounded-lg p-2 text-white hover:bg-white/10"
         >
           {sidebarOpen ? <X size={22} /> : <Menu size={22} />}

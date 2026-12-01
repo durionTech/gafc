@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   Upload,
   Trash2,
@@ -14,6 +13,8 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import PastorSidebar from "@/components/PastorSidebar";
+import { imageProblem } from "@/lib/files";
+import { removeImages } from "@/lib/removeImages";
 
 type GalleryItem = {
   id: string;
@@ -33,7 +34,6 @@ const eventSuggestions = [
 ];
 
 export default function PastorGalleryPage() {
-  const router = useRouter();
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
@@ -44,17 +44,8 @@ export default function PastorGalleryPage() {
   const [momentFiles, setMomentFiles] = useState<File[]>([]);
 
   useEffect(() => {
-    checkUser();
-  }, []);
-
-  async function checkUser() {
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) {
-      router.push("/admin/login");
-      return;
-    }
     fetchGallery();
-  }
+  }, []);
 
   async function fetchGallery() {
     setLoading(true);
@@ -116,15 +107,24 @@ export default function PastorGalleryPage() {
       return;
     }
 
+    const problem = [bannerFile, ...momentFiles]
+      .map((file) => file && imageProblem(file))
+      .find(Boolean);
+    if (problem) {
+      alert(problem);
+      return;
+    }
+
     setUploading(true);
 
+    const rowsToInsert: {
+      event_name: string;
+      title: string;
+      image_url: string;
+      is_banner: boolean;
+    }[] = [];
+
     try {
-      const rowsToInsert: {
-        event_name: string;
-        title: string;
-        image_url: string;
-        is_banner: boolean;
-      }[] = [];
 
       if (bannerFile) {
         const bannerUrl = await uploadSingleFile(bannerFile, "banners");
@@ -139,13 +139,9 @@ export default function PastorGalleryPage() {
       for (let i = 0; i < momentFiles.length; i++) {
         const file = momentFiles[i];
         const momentUrl = await uploadSingleFile(file, "moments");
-        const cleanFileTitle = file.name
-          .replace(/\.[^/.]+$/, "")
-          .replace(/[-_]+/g, " ");
-
         rowsToInsert.push({
           event_name: cleanEvent,
-          title: `${cleanEvent} — ${cleanFileTitle || `Moment ${i + 1}`}`,
+          title: `${cleanEvent} — Photo ${i + 1}`,
           image_url: momentUrl,
           is_banner: false,
         });
@@ -169,6 +165,8 @@ export default function PastorGalleryPage() {
       setMomentFiles([]);
       fetchGallery();
     } catch (err) {
+      // Nothing was published, so do not leave the uploaded files behind.
+      await removeImages(rowsToInsert.map((row) => row.image_url));
       const message =
         err instanceof Error ? err.message : "Failed to upload photos.";
       alert("Error: " + message);
@@ -180,12 +178,21 @@ export default function PastorGalleryPage() {
   async function handleDelete(id: string) {
     if (!confirm("Are you sure you want to delete this photo?")) return;
 
-    const { error } = await supabase.from("gallery").delete().eq("id", id);
-    if (error) {
-      alert("Error deleting: " + error.message);
-    } else {
-      fetchGallery();
+    const { data, error } = await supabase
+      .from("gallery")
+      .delete()
+      .eq("id", id)
+      .select("image_url");
+    if (error || !data?.length) {
+      alert("Error deleting: " + (error?.message ?? "nothing was deleted."));
+      return;
     }
+
+    const fileError = await removeImages(data.map((row) => row.image_url));
+    if (fileError) {
+      alert("Photo removed, but its file could not be deleted: " + fileError.message);
+    }
+    fetchGallery();
   }
 
   return (
@@ -208,10 +215,10 @@ export default function PastorGalleryPage() {
 
         <form onSubmit={handleUpload} className="space-y-6">
           <div>
-            <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#151512]">
+            <label htmlFor="gallery-eventName" className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#151512]">
               Event Name
             </label>
-            <input
+            <input id="gallery-eventName"
               type="text"
               required
               list="event-name-options"
@@ -235,10 +242,10 @@ export default function PastorGalleryPage() {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-[#151512]">
+              <label htmlFor="gallery-bannerTitle" className="mb-1.5 block text-xs font-semibold text-[#151512]">
                 Banner Title (Optional)
               </label>
-              <input
+              <input id="gallery-bannerTitle"
                 type="text"
                 value={bannerTitle}
                 onChange={(e) => setBannerTitle(e.target.value)}
@@ -247,7 +254,7 @@ export default function PastorGalleryPage() {
               />
             </div>
 
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#8b1e1e]/40 bg-white p-5 text-sm font-semibold text-[#151512] hover:bg-[#fffaf0] transition">
+            <label className="focus-within:ring-2 focus-within:ring-[#8b1e1e] flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#8b1e1e]/40 bg-white p-5 text-sm font-semibold text-[#151512] hover:bg-[#fffaf0] transition">
               <Upload size={19} className="text-[#8b1e1e]" />
               {bannerFile
                 ? `Banner: ${bannerFile.name}`
@@ -255,7 +262,7 @@ export default function PastorGalleryPage() {
               <input
                 type="file"
                 accept="image/*"
-                className="hidden"
+                className="sr-only"
                 onChange={(e) => setBannerFile(e.target.files?.[0] || null)}
               />
             </label>
@@ -264,7 +271,7 @@ export default function PastorGalleryPage() {
           {/* 2. EVENT RELATED MOMENT PHOTOS */}
           <div className="rounded-xl border border-[#d4af37]/40 bg-[#faf8f2] p-4 sm:p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#9b751b]">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#85620f]">
                 <Images size={15} />
                 <span>2. Event Related Photos (Next Book Pages)</span>
               </div>
@@ -275,14 +282,14 @@ export default function PastorGalleryPage() {
               )}
             </div>
 
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#d4af37] bg-white p-6 text-sm font-semibold text-[#151512] hover:bg-[#fffaf0] transition">
-              <Upload size={20} className="text-[#9b751b]" />
+            <label className="focus-within:ring-2 focus-within:ring-[#8b1e1e] flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#d4af37] bg-white p-6 text-sm font-semibold text-[#151512] hover:bg-[#fffaf0] transition">
+              <Upload size={20} className="text-[#85620f]" />
               <span>Select Multiple Event Moment Photos</span>
               <input
                 type="file"
                 accept="image/*"
                 multiple
-                className="hidden"
+                className="sr-only"
                 onChange={handleMomentFilesChange}
               />
             </label>
@@ -370,7 +377,7 @@ export default function PastorGalleryPage() {
                   <span
                     className={`inline-block rounded-sm px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                       item.is_banner
-                        ? "bg-[#d4af37]/25 text-[#9b751b]"
+                        ? "bg-[#d4af37]/25 text-[#85620f]"
                         : "bg-gray-100 text-gray-600"
                     }`}
                   >

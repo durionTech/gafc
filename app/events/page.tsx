@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import TopBar from "@/components/TopBar";
+import { occursOn, timeOn, type Repeat } from "@/lib/recurrence";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
@@ -22,6 +23,13 @@ type ChurchEvent = {
   date: string;
   time: string;
   location: string;
+  repeat: Repeat;
+  repeat_until: string | null;
+  skipped_dates: string[];
+  end_date: string | null;
+  weekdays: number[];
+  month_day: number | null;
+  day_times: Record<string, string>;
 };
 
 const monthNames = [
@@ -82,16 +90,12 @@ export default function EventsPage() {
   // FETCH EVENTS FROM SUPABASE
   // --------------------------------------------------
 
-  useEffect(() => {
-    fetchEvents();
-  }, []);
-
   async function fetchEvents() {
-    setLoadingEvents(true);
-
     const { data, error } = await supabase
       .from("events")
-      .select("id, title, date, time, location")
+      .select(
+        "id, title, date, time, location, repeat, repeat_until, skipped_dates, end_date, weekdays, month_day, day_times"
+      )
       .order("date", { ascending: true });
 
     if (error) {
@@ -184,14 +188,8 @@ export default function EventsPage() {
   // FIND EVENT FOR DATE
   // --------------------------------------------------
 
-  function getEvent(day: number) {
-    if (!day) return undefined;
-
-    const date = getDateString(day);
-
-    return churchEvents.find(
-      (event) => event.date === date
-    );
+  function eventsOn(date: string) {
+    return churchEvents.filter((event) => occursOn(event, date));
   }
 
   // --------------------------------------------------
@@ -245,9 +243,14 @@ export default function EventsPage() {
   // SELECTED EVENT
   // --------------------------------------------------
 
-  const selectedEvent = churchEvents.find(
-    (event) => event.date === selectedDate
-  );
+  const selectedEvents = selectedDate ? eventsOn(selectedDate) : [];
+
+  useEffect(() => {
+    // State is only set after the request returns.
+    (async () => {
+      await fetchEvents();
+    })();
+  }, []);
 
   return (
     <main className="min-h-screen bg-[#faf8f2]">
@@ -328,6 +331,7 @@ export default function EventsPage() {
               <div className="relative">
 
                 <select
+                  aria-label="Month"
                   value={currentMonth}
                   onChange={(e) => {
                     setCurrentMonth(Number(e.target.value));
@@ -356,6 +360,7 @@ export default function EventsPage() {
               <div className="relative">
 
                 <select
+                  aria-label="Year"
                   value={currentYear}
                   onChange={(e) => {
                     setCurrentYear(Number(e.target.value));
@@ -387,6 +392,7 @@ export default function EventsPage() {
               <div className="relative">
 
                 <select
+                  aria-label="Event type"
                   defaultValue="church"
                   className="h-10 appearance-none rounded-lg border border-black/10 bg-white py-2 pl-4 pr-9 text-sm font-medium outline-none"
                 >
@@ -478,13 +484,14 @@ export default function EventsPage() {
 
                 {calendarDays.map((item, index) => {
 
-                  const event = item.currentMonth
-                    ? getEvent(item.day)
-                    : undefined;
-
                   const dateString = item.currentMonth
                     ? getDateString(item.day)
                     : "";
+
+                  const dayEvents = item.currentMonth
+                    ? eventsOn(dateString)
+                    : [];
+                  const event = dayEvents[0];
 
                   const isSelected =
                     selectedDate === dateString;
@@ -498,6 +505,13 @@ export default function EventsPage() {
                   return (
                     <button
                       key={index}
+                      aria-label={
+                        dayEvents.length
+                          ? `${dateString}: ${dayEvents.map((e) => `${e.title}, ${timeOn(e, dateString)}`).join("; ")}`
+                          : dateString
+                      }
+                      aria-pressed={Boolean(isSelected)}
+                      disabled={!item.currentMonth}
                       onClick={() => {
 
                         if (item.currentMonth) {
@@ -550,8 +564,14 @@ export default function EventsPage() {
                           </p>
 
                           <p className="mt-1 text-[9px] text-gray-500">
-                            {event.time}
+                            {timeOn(event, dateString)}
                           </p>
+
+                          {dayEvents.length > 1 && (
+                            <p className="mt-0.5 text-[9px] font-semibold text-[#8b1e1e]">
+                              +{dayEvents.length - 1} more
+                            </p>
+                          )}
 
                         </div>
                       )}
@@ -581,8 +601,8 @@ export default function EventsPage() {
               SELECTED EVENT DETAILS
           ======================================== */}
 
-          {selectedEvent && (
-            <div className="mt-5 rounded-xl border border-[#d4af37]/40 bg-white p-5 shadow-sm">
+          {selectedEvents.map((selectedEvent) => (
+            <div key={selectedEvent.id} className="mt-5 rounded-xl border border-[#d4af37]/40 bg-white p-5 shadow-sm">
 
               <div className="flex items-start gap-4">
 
@@ -613,7 +633,7 @@ export default function EventsPage() {
 
                     <span className="flex items-center gap-2">
                       <Clock3 size={15} />
-                      {selectedEvent.time}
+                      {timeOn(selectedEvent, selectedDate ?? "")}
                     </span>
 
                     <span className="flex items-center gap-2">
@@ -628,7 +648,7 @@ export default function EventsPage() {
               </div>
 
             </div>
-          )}
+          ))}
 
           {/* ========================================
               LEGEND

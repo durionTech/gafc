@@ -1,9 +1,8 @@
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-
+import Image from "next/image";
 import TopBar from "@/components/TopBar";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { pageMeta } from "@/lib/site";
 
 const ministries = [
   {
@@ -19,7 +18,7 @@ const ministries = [
   {
     title: "Month Promise",
     description: "A special promise from God's Word each month.",
-    image: "/images/ministries/month-promise.jpg",
+    image: "/images/promises/october/month-promise.jpg",
   },
   {
     title: "Youth Fellowship",
@@ -32,6 +31,12 @@ const ministries = [
     image: "/images/ministries/vbs.jpg",
   },
 ];
+
+export const metadata = pageMeta(
+  "Ministries",
+  "Children's ministry, sisters' prayer, youth fellowship, VBS and the monthly promise.",
+  "/ministries"
+);
 
 export default function MinistriesPage() {
   return (
@@ -69,7 +74,10 @@ export default function MinistriesPage() {
                 {/* Image */}
                 <div className="relative aspect-[16/10] overflow-hidden">
 
-                  <img
+                  <Image
+                    width={640}
+                    height={400}
+                    sizes="(min-width: 1024px) 360px, (min-width: 768px) 50vw, 100vw"
                     src={ministry.image}
                     alt={ministry.title}
                     className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
@@ -96,14 +104,6 @@ export default function MinistriesPage() {
                   <p className="mt-2 text-sm leading-6 text-gray-500">
                     {ministry.description}
                   </p>
-
-                  <Link
-                    href="#"
-                    className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#8b1e1e] transition hover:text-[#d4af37]"
-                  >
-                    Learn More
-                    <ArrowRight size={16} />
-                  </Link>
 
                 </div>
               </div>

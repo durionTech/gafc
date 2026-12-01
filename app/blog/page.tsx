@@ -4,15 +4,26 @@ import { supabase } from "@/lib/supabaseClient";
 import TopBar from "@/components/TopBar";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { pageMeta } from "@/lib/site";
+import { canOptimize, isImageSource } from "@/lib/files";
 import { BookOpen, Calendar, ArrowRight } from "lucide-react";
 
-export const revalidate = 0; // Disable cache to see new blogs instantly
+export const revalidate = 300; // New posts appear within five minutes
+
+export const metadata = pageMeta(
+  "Blog",
+  "Devotionals, spiritual insights and church updates.",
+  "/blog"
+);
 
 export default async function BlogPage() {
-  const { data: blogs } = await supabase
+  const { data: blogs, error } = await supabase
     .from("blogs")
     .select("*")
     .order("published_at", { ascending: false });
+
+  // Failing here keeps the last good page instead of caching an empty list.
+  if (error) throw error;
 
   return (
     <main className="min-h-screen bg-[#faf8f2] text-[#151512]">
@@ -53,10 +64,11 @@ export default async function BlogPage() {
                 key={post.id}
                 className="group flex flex-col overflow-hidden rounded-2xl bg-white border border-black/10 shadow-sm transition hover:shadow-md"
               >
-                {post.cover_image && (
+                {isImageSource(post.cover_image) && (
                   <div className="relative h-48 w-full overflow-hidden bg-gray-100">
                     <Image
                       src={post.cover_image}
+              unoptimized={!canOptimize(post.cover_image, process.env.NEXT_PUBLIC_SUPABASE_URL)}
                       alt={post.title}
                       fill
                       className="object-cover transition duration-300 group-hover:scale-105"

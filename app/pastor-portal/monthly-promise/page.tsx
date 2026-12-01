@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import { useRouter } from "next/navigation";
 import PastorSidebar from "@/components/PastorSidebar";
+import { imageProblem } from "@/lib/files";
+import { removeImages } from "@/lib/removeImages";
 import {
   Upload,
   Trash2,
@@ -47,10 +48,6 @@ const daysInMonth = (month: number, year: number) => {
 };
 
 export default function PastorMonthlyPromisePage() {
-  const router = useRouter();
-
-  const [userLoading, setUserLoading] = useState(true);
-
   const [month, setMonth] = useState(new Date().getMonth() + 1);
   const [year, setYear] = useState(new Date().getFullYear());
 
@@ -66,32 +63,9 @@ export default function PastorMonthlyPromisePage() {
     useState<Record<number, File | null>>({});
 
   const [loading, setLoading] = useState(false);
-  const [loadingData, setLoadingData] = useState(false);
-
-  useEffect(() => {
-    checkUser();
-  }, []);
-
-  useEffect(() => {
-    if (!userLoading) {
-      loadPromises();
-    }
-  }, [month, year, userLoading]);
-
-  const checkUser = async () => {
-    const { data } = await supabase.auth.getUser();
-
-    if (!data.user) {
-      router.push("/admin/login");
-      return;
-    }
-
-    setUserLoading(false);
-  };
+  const [loadingData, setLoadingData] = useState(true);
 
   const loadPromises = async () => {
-    setLoadingData(true);
-
     const { data: monthlyData } = await supabase
       .from("monthly_promises")
       .select("*")
@@ -139,10 +113,19 @@ export default function PastorMonthlyPromisePage() {
       .from("promises")
       .getPublicUrl(path);
 
-    return data.publicUrl;
+    // The path is reused on re-upload; the version gets past image caches.
+    return `${data.publicUrl}?v=${Date.now()}`;
   };
 
   const saveMonthlyPromise = async () => {
+    const problem = [monthlyImage, ...Object.values(dailyImages)]
+      .map((file) => file && imageProblem(file))
+      .find(Boolean);
+    if (problem) {
+      alert(problem);
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -177,13 +160,15 @@ export default function PastorMonthlyPromisePage() {
         );
 
         if (imageUrl) {
-          await supabase
+          const { error } = await supabase
             .from("monthly_promises")
             .update({
               month_promise_image: imageUrl,
               updated_at: new Date().toISOString(),
             })
             .eq("id", monthlyId);
+
+          if (error) throw error;
         }
       }
 
@@ -230,8 +215,8 @@ export default function PastorMonthlyPromisePage() {
       setDailyImages({});
 
       await loadPromises();
-    } catch (error: any) {
-      alert(error.message || "Something went wrong");
+    } catch (error) {
+      alert((error as { message?: string }).message || "Something went wrong");
     } finally {
       setLoading(false);
     }
@@ -246,14 +231,20 @@ export default function PastorMonthlyPromisePage() {
 
     if (!confirmDelete) return;
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("daily_promises")
       .delete()
-      .eq("id", daily.id);
+      .eq("id", daily.id)
+      .select("image_url");
 
-    if (error) {
-      alert(error.message);
+    if (error || !data?.length) {
+      alert(error?.message ?? "Nothing was deleted.");
       return;
+    }
+
+    const fileError = await removeImages(data.map((row) => row.image_url));
+    if (fileError) {
+      alert("Deleted, but the image file could not be removed: " + fileError.message);
     }
 
     await loadPromises();
@@ -268,14 +259,23 @@ export default function PastorMonthlyPromisePage() {
 
     if (!confirmDelete) return;
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("monthly_promises")
       .delete()
-      .eq("id", monthlyPromise.id);
+      .eq("id", monthlyPromise.id)
+      .select("month_promise_image");
 
-    if (error) {
-      alert(error.message);
+    if (error || !data?.length) {
+      alert(error?.message ?? "Nothing was deleted.");
       return;
+    }
+
+    const fileError = await removeImages([
+      ...data.map((row) => row.month_promise_image),
+      ...dailyPromises.map((daily) => daily.image_url),
+    ]);
+    if (fileError) {
+      alert("Deleted, but some image files could not be removed: " + fileError.message);
     }
 
     alert("Monthly Promise deleted.");
@@ -284,15 +284,14 @@ export default function PastorMonthlyPromisePage() {
     setDailyPromises([]);
   };
 
-  if (userLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#faf8f2]">
-        <Loader2 className="animate-spin text-[#8b1e1e]" />
-      </div>
-    );
-  }
-
   const totalDays = daysInMonth(month, year);
+
+  useEffect(() => {
+    // State is only set after the request returns.
+    (async () => {
+      await loadPromises();
+    })();
+  }, [month, year]);
 
   return (
     <PastorSidebar>
@@ -315,8 +314,12 @@ export default function PastorMonthlyPromisePage() {
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <select
+            aria-label="Month"
             value={month}
-            onChange={(e) => setMonth(Number(e.target.value))}
+            onChange={(e) => {
+              setLoadingData(true);
+              setMonth(Number(e.target.value));
+            }}
             className="rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#d4af37]"
           >
             {monthNames.map((name, index) => (
@@ -327,8 +330,12 @@ export default function PastorMonthlyPromisePage() {
           </select>
 
           <select
+            aria-label="Year"
             value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
+            onChange={(e) => {
+              setLoadingData(true);
+              setYear(Number(e.target.value));
+            }}
             className="rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#d4af37]"
           >
             {[2026, 2027, 2028, 2029, 2030].map((y) => (
@@ -362,13 +369,13 @@ export default function PastorMonthlyPromisePage() {
               </div>
             )}
 
-            <label className="mt-6 flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#d4af37]/50 bg-[#faf8f2] p-8 text-sm font-semibold text-[#151512] hover:bg-[#fffaf0] transition">
+            <label className="focus-within:ring-2 focus-within:ring-[#8b1e1e] mt-6 flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#d4af37]/50 bg-[#faf8f2] p-8 text-sm font-semibold text-[#151512] hover:bg-[#fffaf0] transition">
               <Upload size={20} className="text-[#8b1e1e]" />
               {monthlyImage ? monthlyImage.name : "Choose Monthly Promise Image"}
               <input
                 type="file"
                 accept="image/*"
-                className="hidden"
+                className="sr-only"
                 onChange={(e) =>
                   setMonthlyImage(e.target.files?.[0] || null)
                 }
@@ -431,13 +438,13 @@ export default function PastorMonthlyPromisePage() {
                     </div>
 
                     <div>
-                      <label className="block cursor-pointer border-t bg-white p-2.5 text-center text-xs font-semibold text-[#8b1e1e] hover:bg-gray-50 transition">
+                      <label className="focus-within:ring-2 focus-within:ring-[#8b1e1e] block cursor-pointer border-t bg-white p-2.5 text-center text-xs font-semibold text-[#8b1e1e] hover:bg-gray-50 transition">
                         <Upload size={14} className="mx-auto mb-1" />
                         {selected ? "Change" : "Upload"}
                         <input
                           type="file"
                           accept="image/*"
-                          className="hidden"
+                          className="sr-only"
                           onChange={(e) =>
                             setDailyImages((prev) => ({
                               ...prev,

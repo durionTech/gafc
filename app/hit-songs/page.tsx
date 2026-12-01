@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import Image from "next/image";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import {
   Play,
@@ -22,6 +23,11 @@ import Footer from "@/components/Footer";
 
 const PLAYLIST_ID = "PLrO87ffuxlE1n3OxpcSoCQtf5vX9as3Iq";
 const PLAYLIST_URL = `https://www.youtube.com/playlist?list=${PLAYLIST_ID}`;
+
+const watchUrlFor = (song: { youtubeId: string }) =>
+  song.youtubeId
+    ? `https://www.youtube.com/watch?v=${song.youtubeId}`
+    : PLAYLIST_URL;
 
 type Song = {
   id: number;
@@ -50,7 +56,7 @@ const songs: Song[] = [
     artist: "Rev. Samuel Issac Newton",
     album: "Yesuvae Umakkaga... Vol. 1",
     image: "/images/umakkaga-cd.jpeg",
-    youtubeId: "PASTE_SONG_2_VIDEO_ID",
+    youtubeId: "fhmZQ9ri8sM",
   },
   {
     id: 3,
@@ -59,7 +65,7 @@ const songs: Song[] = [
     artist: "Rev. Samuel Issac Newton",
     album: "Yesuvae Umakkaga... Vol. 1",
     image: "/images/umakkaga-cd.jpeg",
-    youtubeId: "PASTE_SONG_3_VIDEO_ID",
+    youtubeId: "",
   },
   {
     id: 4,
@@ -68,7 +74,7 @@ const songs: Song[] = [
     artist: "Rev. Samuel Issac Newton",
     album: "Yesuvae Umakkaga... Vol. 1",
     image: "/images/umakkaga-cd.jpeg",
-    youtubeId: "PASTE_SONG_4_VIDEO_ID",
+    youtubeId: "",
   },
   {
     id: 5,
@@ -77,7 +83,7 @@ const songs: Song[] = [
     artist: "Rev. Samuel Issac Newton",
     album: "Yesuvae Umakkaga... Vol. 1",
     image: "/images/umakkaga-cd.jpeg",
-    youtubeId: "PASTE_SONG_5_VIDEO_ID",
+    youtubeId: "",
   },
   {
     id: 6,
@@ -95,7 +101,7 @@ const songs: Song[] = [
     artist: "Rev. Samuel Issac Newton",
     album: "Yesuvae Umakkaga... Vol. 1",
     image: "/images/umakkaga-cd.jpeg",
-    youtubeId: "PASTE_SONG_7_VIDEO_ID",
+    youtubeId: "",
   },
   {
     id: 8,
@@ -113,7 +119,7 @@ const songs: Song[] = [
     artist: "Rev. Samuel Issac Newton",
     album: "Yesuvae Umakkaga... Vol. 1",
     image: "/images/umakkaga-cd.jpeg",
-    youtubeId: "PASTE_SONG_9_VIDEO_ID",
+    youtubeId: "EIK3iPE2nSU",
   },
   {
     id: 10,
@@ -139,43 +145,54 @@ export default function HitSongsPage() {
       song.artist.toLowerCase().includes(search.toLowerCase())
   );
 
+  // The iframe URL changes only when a song is picked, so play, pause and loop
+  // are sent to the running player instead of reloading it.
+  const [autoplay, setAutoplay] = useState(false);
+  const [loopAtLoad, setLoopAtLoad] = useState(true);
+  const playerRef = useRef<HTMLIFrameElement>(null);
+
+  const command = (func: string, args: unknown[] = []) =>
+    playerRef.current?.contentWindow?.postMessage(
+      JSON.stringify({ event: "command", func, args }),
+      "https://www.youtube.com"
+    );
+
+  const playSong = (song: Song) => {
+    setCurrentSong(song);
+    setAutoplay(true);
+    setLoopAtLoad(isLooping);
+    setIsPlaying(Boolean(song.youtubeId));
+  };
+
+  const togglePlay = () => {
+    command(isPlaying ? "pauseVideo" : "playVideo");
+    setIsPlaying(!isPlaying);
+  };
+
+  const toggleLoop = () => {
+    command("setLoop", [!isLooping]);
+    setIsLooping(!isLooping);
+  };
+
   const handleSelectSong = (song: Song) => {
-    if (currentSong.id === song.id) {
-      setIsPlaying((prev) => !prev);
-    } else {
-      setCurrentSong(song);
-      setIsPlaying(true);
-    }
+    if (currentSong.id !== song.id) playSong(song);
+    else if (song.youtubeId) togglePlay();
   };
 
   const handlePrev = () => {
     const idx = songs.findIndex((s) => s.id === currentSong.id);
-    const prevIdx = idx <= 0 ? songs.length - 1 : idx - 1;
-    setCurrentSong(songs[prevIdx]);
-    setIsPlaying(true);
+    playSong(songs[idx <= 0 ? songs.length - 1 : idx - 1]);
   };
 
   const handleNext = () => {
     const idx = songs.findIndex((s) => s.id === currentSong.id);
-    const nextIdx = idx >= songs.length - 1 ? 0 : idx + 1;
-    setCurrentSong(songs[nextIdx]);
-    setIsPlaying(true);
+    playSong(songs[idx >= songs.length - 1 ? 0 : idx + 1]);
   };
 
-  const hasValidVideoId =
-    currentSong.youtubeId && !currentSong.youtubeId.startsWith("PASTE_");
-
-  const embedUrl = hasValidVideoId
-    ? `https://www.youtube.com/embed/${currentSong.youtubeId}?autoplay=${
-        isPlaying ? 1 : 0
-      }&loop=${isLooping ? 1 : 0}&playlist=${currentSong.youtubeId}`
-    : `https://www.youtube.com/embed/videoseries?list=${PLAYLIST_ID}&index=${
-        currentSong.id - 1
-      }&autoplay=${isPlaying ? 1 : 0}&loop=${isLooping ? 1 : 0}`;
-
-  const watchUrl = hasValidVideoId
-    ? `https://www.youtube.com/watch?v=${currentSong.youtubeId}`
-    : PLAYLIST_URL;
+  const id = currentSong.youtubeId;
+  const embedUrl = `https://www.youtube.com/embed/${id}?enablejsapi=1&playsinline=1&autoplay=${
+    autoplay ? 1 : 0
+  }&loop=${loopAtLoad ? 1 : 0}&playlist=${id}`;
 
   return (
     <main className="min-h-screen bg-[#faf8f2] text-[#151512]">
@@ -234,7 +251,10 @@ export default function HitSongsPage() {
                     isPlaying ? "animate-cd-spin" : "animate-cd-paused"
                   }`}
                 >
-                  <img
+                  <Image
+                    width={256}
+                    height={256}
+                    sizes="256px"
                     src={currentSong.image}
                     alt={currentSong.title}
                     className="h-full w-full object-cover"
@@ -270,14 +290,31 @@ export default function HitSongsPage() {
               </div>
 
               <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-white/15 bg-black shadow-lg">
-                <iframe
-                  key={`${currentSong.id}-${currentSong.youtubeId}-${isPlaying}-${isLooping}`}
-                  src={embedUrl}
-                  title={currentSong.title}
-                  className="h-full w-full border-0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
+                {id ? (
+                  <iframe
+                    ref={playerRef}
+                    key={currentSong.id}
+                    src={embedUrl}
+                    title={currentSong.title}
+                    className="h-full w-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                ) : (
+                  <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+                    <p className="text-sm text-white/70">
+                      This song does not have its own video here yet.
+                    </p>
+                    <a
+                      href={PLAYLIST_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm font-bold text-[#d4af37] underline"
+                    >
+                      Browse the church playlist on YouTube
+                    </a>
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#151512]/80 px-4 py-3">
@@ -293,8 +330,9 @@ export default function HitSongsPage() {
 
                   <button
                     type="button"
-                    onClick={() => setIsPlaying((prev) => !prev)}
-                    className="flex h-11 px-5 items-center gap-2 rounded-full bg-[#d4af37] text-xs font-bold text-[#151512] shadow-md transition hover:bg-white"
+                    onClick={togglePlay}
+                    disabled={!id}
+                    className="flex h-11 px-5 items-center gap-2 rounded-full bg-[#d4af37] text-xs font-bold text-[#151512] shadow-md transition hover:bg-white disabled:opacity-50"
                   >
                     {isPlaying ? (
                       <Pause size={16} />
@@ -317,7 +355,7 @@ export default function HitSongsPage() {
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => setIsLooping((prev) => !prev)}
+                    onClick={toggleLoop}
                     className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
                       isLooping
                         ? "bg-[#8b1e1e] text-white border border-[#d4af37]/50"
@@ -364,6 +402,7 @@ export default function HitSongsPage() {
               />
               <input
                 type="text"
+                aria-label="Search songs"
                 placeholder="Search Tamil or English song..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -381,15 +420,25 @@ export default function HitSongsPage() {
                   <div
                     key={song.id}
                     onClick={() => handleSelectSong(song)}
-                    className={`group cursor-pointer flex items-center justify-between gap-4 rounded-2xl border p-4 transition-all ${
+                    className={`group relative min-w-0 cursor-pointer flex items-center justify-between gap-4 rounded-2xl border p-4 transition-all ${
                       isActive
                         ? "border-[#8b1e1e] bg-[#151512] text-white shadow-lg"
                         : "border-black/10 bg-white hover:border-[#d4af37] hover:shadow-md"
                     }`}
                   >
+                    {/* Keyboard target covering the card; its click reaches the card. */}
+                    <button
+                      type="button"
+                      className="absolute inset-0 rounded-2xl"
+                      aria-label={`Play ${song.title}`}
+                      aria-current={isActive}
+                    />
                     <div className="flex items-center gap-4 min-w-0">
                       <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-[#d4af37]/60 bg-[#151512]">
-                        <img
+                        <Image
+                          width={64}
+                          height={64}
+                          sizes="64px"
                           src={song.image}
                           alt={song.title}
                           className={`h-full w-full object-cover ${
@@ -437,12 +486,13 @@ export default function HitSongsPage() {
                     </div>
 
                     <a
-                      href={watchUrl}
+                      href={watchUrlFor(song)}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
                       title="Watch on YouTube"
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition ${
+                      aria-label={`Watch ${song.title} on YouTube`}
+                      className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition ${
                         isActive
                           ? "border-white/15 text-[#d4af37] hover:bg-white/10"
                           : "border-black/10 text-gray-500 hover:border-[#8b1e1e] hover:text-[#8b1e1e]"

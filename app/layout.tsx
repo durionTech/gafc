@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Playfair_Display, Inter } from "next/font/google";
 import "./globals.css";
 import FloatingWidgets from "@/components/FloatingWidgets";
+import { siteDescription, siteName, siteUrl } from "@/lib/site";
 
 const playfair = Playfair_Display({
   variable: "--font-playfair",
@@ -15,9 +16,10 @@ const inter = Inter({
 
 
 export const metadata: Metadata = {
-  title: "Grace Apostolic Faith Church Trust",
-  description:
-    "A Christ-centered community grounded in faith, hope and love.",
+  ...(siteUrl && { metadataBase: new URL(siteUrl) }),
+  title: { default: siteName, template: `%s | ${siteName}` },
+  description: siteDescription,
+  twitter: { card: "summary_large_image" },
   icons: {
     icon: "/images/gafc_logo.jpeg",
   },

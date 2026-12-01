@@ -1,14 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
-import {
-  Play,
-  HandHeart,
-  ArrowRight,
-  Clock3,
-  BookOpen,
-  MapPin,
-} from "lucide-react";
+import { Play, HandHeart } from "lucide-react";
 
 const embers = [
   { left: "15%", delay: "0s", duration: "4.5s", size: "h-1.5 w-1.5" },
@@ -79,8 +73,13 @@ export default function Hero() {
       `}</style>
 
       {/* CONTROLLED IMAGE WRAPPER TO PREVENT OVER-STRETCHING ON DESKTOP */}
-      <div className="absolute inset-0 flex items-center justify-center p-4">
-        <img
+      <div className="absolute inset-0 flex items-center justify-center p-4 pb-20">
+        <Image
+          width={1402}
+          height={1122}
+          sizes="(min-width: 1024px) 1024px, 100vw"
+          loading="eager"
+          fetchPriority="high"
           src="/images/heroimage.jpeg"
           alt="Grace Apostolic Faith Church Trust"
           className="animate-fire-image max-h-full max-w-5xl w-full h-full object-contain object-center"
@@ -116,8 +115,22 @@ export default function Hero() {
       </div>
 
       {/* FOREGROUND CONTENT AREA */}
-      <div className="relative z-10 mx-auto flex max-w-7xl flex-col items-center px-4 text-center">
-        {/* Optional foreground content / CTA buttons */}
+      <h1 className="sr-only">Grace Apostolic Faith Church Trust</h1>
+      <div className="absolute inset-x-0 bottom-5 z-10 flex flex-wrap items-center justify-center gap-3 px-4">
+        <Link
+          href="/watch-online"
+          className="inline-flex items-center gap-2 rounded-md bg-[#8a1724] px-5 py-3 text-sm font-semibold text-white shadow-lg transition hover:bg-[#70131e]"
+        >
+          <Play size={16} className="fill-current" />
+          Watch Online
+        </Link>
+        <Link
+          href="/prayer-request"
+          className="inline-flex items-center gap-2 rounded-md border border-[#d4af37] bg-black/40 px-5 py-3 text-sm font-semibold text-[#f3d67a] transition hover:bg-[#d4af37] hover:text-[#151512]"
+        >
+          <HandHeart size={16} />
+          Prayer Request
+        </Link>
       </div>
     </section>
   );

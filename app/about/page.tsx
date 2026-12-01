@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -66,6 +67,7 @@ export default function AboutPage() {
     <main className="min-h-screen bg-[#faf8f2] text-[#151512]">
       <TopBar />
       <Navbar />
+      <h1 className="sr-only">About Grace Apostolic Faith Church Trust</h1>
       {/* FIRST SECTION: TAMIL PROMISE SCRIPTURE BANNER */}
       <section className="border-b border-[#d4af37]/30 bg-white px-6 py-12 shadow-2xs">
         <div className="mx-auto max-w-4xl rounded-2xl border-l-4 border-[#8b1e1e] bg-[#faf8f2] p-6 md:p-10">
@@ -110,7 +112,10 @@ export default function AboutPage() {
 
               <div className="md:col-span-5">
                 <div className="aspect-[4/4] w-full overflow-hidden rounded-2xl border-4 border-white bg-[#151512] shadow-lg">
-                  <img
+                  <Image
+                    width={800}
+                    height={800}
+                    sizes="(min-width: 768px) 420px, 100vw"
                     src="/images/founder-jeevanathan.jpg"
                     alt="Rev. Jeevanathan - Founder"
                     className="h-full w-full object-cover"
@@ -138,7 +143,10 @@ export default function AboutPage() {
 
               <div className="md:col-span-5">
                 <div className="aspect-[4/4] w-full overflow-hidden rounded-2xl border-4 border-white bg-[#151512] shadow-lg">
-                  <img
+                  <Image
+                    width={800}
+                    height={800}
+                    sizes="(min-width: 768px) 420px, 100vw"
                     src="/images/pastor-hepzy.jpg"
                     alt="Pastor Hepzy"
                     className="h-full w-full object-cover"
@@ -166,7 +174,10 @@ export default function AboutPage() {
 
               <div className="md:col-span-5">
                 <div className="aspect-[4/4] w-full overflow-hidden rounded-2xl border-4 border-white bg-[#151512] shadow-lg">
-                  <img
+                  <Image
+                    width={800}
+                    height={800}
+                    sizes="(min-width: 768px) 420px, 100vw"
                     src="/images/pastor-samuel.jpg"
                     alt="Rev. Samuel Issac Newton"
                     className="h-full w-full object-cover"
@@ -198,7 +209,10 @@ export default function AboutPage() {
                     key={idx}
                     className="relative h-full min-h-[340px] w-full shrink-0"
                   >
-                    <img
+                    <Image
+                      width={1200}
+                      height={800}
+                      sizes="(min-width: 768px) 700px, 100vw"
                       src={img.src}
                       alt={img.alt}
                       className="h-full w-full object-cover"
@@ -380,7 +394,7 @@ export default function AboutPage() {
               <BookOpen className="text-[#d4af37]" size={28} />
             </div>
 
-            <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#d4af37]">
+            <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#e0b83f]">
               Our Mission
             </p>
 

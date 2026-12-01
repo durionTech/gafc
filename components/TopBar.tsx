@@ -1,4 +1,4 @@
-import { MapPin, Church } from "lucide-react";
+import { Church } from "lucide-react";
 
 export default function TopBar() {
   return (

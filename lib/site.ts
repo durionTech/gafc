@@ -7,7 +7,8 @@ export const siteDescription =
 // The live address. Without it, canonical links and the sitemap are left out.
 const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 export const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ??
+  // "||", not "??": a blank value must fall back to Vercel's own address.
+  process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ||
   (vercel ? `https://${vercel}` : undefined);
 
 /** Metadata for one public page. */

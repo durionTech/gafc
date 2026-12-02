@@ -32,7 +32,7 @@ export default function FAQ() {
         <div className="mb-4 flex items-center justify-center gap-3">
           <span className="h-px w-8 bg-[#c69b32]" />
 
-          <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9b751b]">
+          <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#85620f]">
             Frequently Asked Questions
           </span>
 
@@ -62,7 +62,10 @@ export default function FAQ() {
 
                 {/* Question */}
                 <button
+                  type="button"
                   onClick={() => setOpen(isOpen ? null : index)}
+                  aria-expanded={isOpen}
+                  aria-controls={`faq-${index}`}
                   className="flex w-full items-center justify-between px-5 py-4 text-left"
                 >
                   <span className="pr-4 text-sm font-semibold text-[#211e1b]">
@@ -86,7 +89,7 @@ export default function FAQ() {
 
                 {/* Answer */}
                 {isOpen && (
-                  <div className="border-t border-[#eee9df] px-5 pb-5 pt-3">
+                  <div id={`faq-${index}`} className="border-t border-[#eee9df] px-5 pb-5 pt-3">
                     <p className="max-w-3xl text-sm leading-6 text-[#6d6259]">
                       {faq.answer}
                     </p>

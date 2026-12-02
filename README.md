@@ -1,36 +1,38 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Grace Apostolic Faith Church Trust website
 
-## Getting Started
+Next.js (App Router), Tailwind CSS and Supabase.
 
-First, run the development server:
+## Run it
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. `npm install`
+2. Copy `.env.example` to `.env.local` and fill in the values.
+3. `npm run dev`, then open http://localhost:3000
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Local development uses whichever Supabase project `.env.local` points to.
+If that is the live project, changes made in the portal are real.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Checks
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `npm test`
+- `npm run lint`
+- `npm run build`
 
-## Learn More
+## Pastor portal
 
-To learn more about Next.js, take a look at the following resources:
+Sign in at `/pastor-portal`. Only accounts listed as admins in the database can
+change content or read prayer requests.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Database setup
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Run these in the Supabase SQL Editor:
 
-## Deploy on Vercel
+1. `supabase/01_policies.sql` (set the admin email inside it first).
+2. `supabase/02_storage.sql`, once the current code is deployed.
+3. `supabase/03_event_repeats.sql` (repeating events). Run it before deploying the code that uses it.
+4. `supabase/04_event_schedule.sql` (several weekdays, a time per day, multi-day events). Run it after 03 and before deploying.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Keep "Allow new users to sign up" turned off.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Deploy
+
+Set the three variables from `.env.example` in the hosting settings.

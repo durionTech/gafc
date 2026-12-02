@@ -21,6 +21,10 @@ export default function PrayerRequestPage() {
     e: React.FormEvent
   ) => {
     e.preventDefault();
+    if (new FormData(e.currentTarget as HTMLFormElement).get("website")) {
+      setSubmitted(true);
+      return;
+    }
     if (!name.trim() || !prayerRequest.trim()) {
       alert("Please enter your name and prayer request.");
       return;
@@ -35,7 +39,7 @@ export default function PrayerRequestPage() {
         prayer_request: prayerRequest.trim(),
       });
     if (error) {
-      alert(error.message);
+      alert("Sorry, your request could not be sent. Please try again, or contact us on WhatsApp.");
       setLoading(false);
       return;
     }
@@ -75,9 +79,9 @@ export default function PrayerRequestPage() {
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100 text-green-700">
                 <CheckCircle size={34} />
               </div>
-              <h2 className="mt-5 font-[var(--font-playfair)] text-3xl font-bold text-[#151512]">
+              <h1 className="mt-5 font-[var(--font-playfair)] text-3xl font-bold text-[#151512]">
                 Prayer Request Received
-              </h2>
+              </h1>
               <p className="mx-auto mt-4 max-w-md text-sm leading-7 text-gray-600">
                 Thank you for sharing your prayer request with us.
                 Our church family will pray with you.
@@ -94,20 +98,23 @@ export default function PrayerRequestPage() {
               onSubmit={handleSubmit}
               className="rounded-2xl border border-[#d4af37]/30 bg-white p-6 shadow-xl md:p-8"
             >
-              <h2 className="font-[var(--font-playfair)] text-2xl font-bold text-[#151512]">
+              <h1 className="font-[var(--font-playfair)] text-2xl font-bold text-[#151512]">
                 How Can We Pray For You?
-              </h2>
+              </h1>
               <p className="mt-2 text-sm text-gray-600">
                 Your request will be shared privately with our pastor.
               </p>
+              {/* Hidden from people; bots that fill every field give themselves away. */}
+              <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
               {/* NAME */}
               <div className="mt-7">
-                <label className="mb-2 block text-sm font-semibold text-[#151512]">
+                <label htmlFor="prayer-request-name" className="mb-2 block text-sm font-semibold text-[#151512]">
                   Name *
                 </label>
-                <input
+                <input id="prayer-request-name"
                   type="text"
                   value={name}
+                  maxLength={200}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Your name"
                   required
@@ -116,12 +123,13 @@ export default function PrayerRequestPage() {
               </div>
               {/* EMAIL */}
               <div className="mt-5">
-                <label className="mb-2 block text-sm font-semibold text-[#151512]">
+                <label htmlFor="prayer-request-email" className="mb-2 block text-sm font-semibold text-[#151512]">
                   Email
                 </label>
-                <input
+                <input id="prayer-request-email"
                   type="email"
                   value={email}
+                  maxLength={320}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="your@email.com"
                   className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#d4af37]"
@@ -130,13 +138,14 @@ export default function PrayerRequestPage() {
 
               {/* PHONE */}
               <div className="mt-5">
-                <label className="mb-2 block text-sm font-semibold text-[#151512]">
+                <label htmlFor="prayer-request-phone" className="mb-2 block text-sm font-semibold text-[#151512]">
                   Phone
                 </label>
 
-                <input
+                <input id="prayer-request-phone"
                   type="tel"
                   value={phone}
+                  maxLength={30}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="Your phone number"
                   className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-[#d4af37]"
@@ -145,12 +154,13 @@ export default function PrayerRequestPage() {
 
               {/* PRAYER */}
               <div className="mt-5">
-                <label className="mb-2 block text-sm font-semibold text-[#151512]">
+                <label htmlFor="prayer-request-prayerRequest" className="mb-2 block text-sm font-semibold text-[#151512]">
                   Prayer Request *
                 </label>
 
-                <textarea
+                <textarea id="prayer-request-prayerRequest"
                   value={prayerRequest}
+                  maxLength={5000}
                   onChange={(e) =>
                     setPrayerRequest(e.target.value)
                   }

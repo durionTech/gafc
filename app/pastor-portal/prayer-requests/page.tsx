@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { useRouter } from "next/navigation";
 import {
   Heart,
   Loader2,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import PastorSidebar from "@/components/PastorSidebar";
+import { audioExtension } from "@/lib/files";
 
 type PrayerRequest = {
   id: string;
@@ -29,9 +29,9 @@ type PrayerRequest = {
   created_at: string;
 };
 
-export default function PrayerRequestsPage() {
-  const router = useRouter();
+const VOICE_LINK_DAYS = 7;
 
+export default function PrayerRequestsPage() {
   const [requests, setRequests] = useState<PrayerRequest[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -45,24 +45,7 @@ export default function PrayerRequestsPage() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
 
-  useEffect(() => {
-    checkUser();
-  }, []);
-
-  const checkUser = async () => {
-    const { data } = await supabase.auth.getUser();
-
-    if (!data.user) {
-      router.push("/admin/login");
-      return;
-    }
-
-    loadRequests();
-  };
-
   const loadRequests = async () => {
-    setLoading(true);
-
     const { data, error } = await supabase
       .from("prayer_requests")
       .select("*")
@@ -140,7 +123,9 @@ export default function PrayerRequestsPage() {
       };
 
       mediaRecorder.onstop = () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: "audio/mp3" });
+        // Browsers record webm, ogg or mp4, never mp3: keep the real type.
+        const type = mediaRecorder.mimeType.split(";")[0] || "audio/webm";
+        const audioBlob = new Blob(audioChunksRef.current, { type });
         const url = URL.createObjectURL(audioBlob);
         setAudioBlob(audioBlob);
         setAudioUrl(url);
@@ -148,7 +133,7 @@ export default function PrayerRequestsPage() {
 
       mediaRecorder.start();
       setIsRecording(true);
-    } catch (err) {
+    } catch {
       alert("Microphone permission is required to record prayer voice notes.");
     }
   };
@@ -175,25 +160,36 @@ export default function PrayerRequestsPage() {
       return;
     }
 
-    let voicePublicUrl = "";
+    // Open now, while the click still counts; after an upload the browser blocks it.
+    const chat = window.open("", "_blank");
+    if (!chat) {
+      alert("Please allow pop-ups for this site, then press Send again.");
+      return;
+    }
+    chat.opener = null;
 
-    if (audioBlob) {
+    // Only attach a recording made for this person.
+    const voice = recordingId === request.id ? audioBlob : null;
+    let voiceUrl = "";
+
+    if (voice) {
       setUploadingAudio(true);
-      const fileName = `prayer-voice-${request.id}-${Date.now()}.mp3`;
+      const fileName = `prayer-voice-${request.id}-${Date.now()}.${audioExtension(voice.type)}`;
+      const bucket = supabase.storage.from("prayers");
 
-      const { error: uploadError } = await supabase.storage
-        .from("prayers")
-        .upload(fileName, audioBlob, { contentType: "audio/mp3" });
+      const upload = await bucket.upload(fileName, voice, { contentType: voice.type });
+      const signed = upload.error
+        ? null
+        : await bucket.createSignedUrl(fileName, VOICE_LINK_DAYS * 24 * 60 * 60);
+      setUploadingAudio(false);
 
-      if (uploadError) {
-        alert("Audio upload failed: " + uploadError.message);
-        setUploadingAudio(false);
+      if (!signed?.data) {
+        chat.close();
+        const reason = upload.error?.message ?? signed?.error?.message;
+        alert("Audio upload failed: " + reason);
         return;
       }
-
-      const { data } = supabase.storage.from("prayers").getPublicUrl(fileName);
-      voicePublicUrl = data.publicUrl;
-      setUploadingAudio(false);
+      voiceUrl = signed.data.signedUrl;
     }
 
     let cleanPhone = request.phone.replace(/[^0-9]/g, "");
@@ -201,19 +197,26 @@ export default function PrayerRequestsPage() {
       cleanPhone = "91" + cleanPhone;
     }
 
-    const message = voicePublicUrl
-      ? `Grace & Peace ${request.name},\n\nPastor has prayed for your prayer request: "${request.prayer_request}"\n\nListen to Pastor's Prayer Voice Note here:\n${voicePublicUrl}\n\nGod Bless You!`
+    const message = voiceUrl
+      ? `Grace & Peace ${request.name},\n\nPastor has prayed for your prayer request: "${request.prayer_request}"\n\nListen to Pastor's Prayer Voice Note here (the link works for ${VOICE_LINK_DAYS} days):\n${voiceUrl}\n\nGod Bless You!`
       : `Grace & Peace ${request.name},\n\nPastor has prayed for your request: "${request.prayer_request}". May God grant your heart's desires according to His will!\n\nGrace Apostolic Faith Church Trust`;
 
     const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
 
+    chat.location.href = whatsappUrl;
     await updateStatus(request.id, "prayed");
-    window.open(whatsappUrl, "_blank");
-    resetRecording();
+    if (voice) resetRecording();
   };
 
   const newCount = requests.filter((item) => item.status === "new").length;
   const prayedCount = requests.filter((item) => item.status === "prayed").length;
+
+  useEffect(() => {
+    // State is only set after the request returns.
+    (async () => {
+      await loadRequests();
+    })();
+  }, []);
 
   return (
     <PastorSidebar>
@@ -395,6 +398,7 @@ export default function PrayerRequestsPage() {
                   {recordingId !== request.id && (
                     <button
                       onClick={() => startRecording(request.id)}
+                      disabled={isRecording}
                       className="flex items-center gap-2 rounded-lg border border-[#8b1e1e] bg-[#faf8f2] px-4 py-2 text-xs font-bold text-[#8b1e1e] hover:bg-[#8b1e1e] hover:text-white transition"
                     >
                       <Mic size={15} />
@@ -405,7 +409,7 @@ export default function PrayerRequestsPage() {
                   {request.phone && (
                     <button
                       onClick={() => sendWhatsAppVoice(request)}
-                      disabled={uploadingAudio}
+                      disabled={uploadingAudio || (isRecording && recordingId === request.id)}
                       className="flex items-center gap-2 rounded-lg bg-green-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-green-800 disabled:opacity-50 shadow-xs"
                     >
                       {uploadingAudio ? (

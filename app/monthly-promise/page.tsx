@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 import TopBar from "@/components/TopBar";
 import Navbar from "@/components/Navbar";
@@ -49,13 +50,7 @@ export default function MonthlyPromisePage() {
 
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    loadPromises();
-  }, []);
-
   const loadPromises = async () => {
-    setLoading(true);
-
     const { data } = await supabase
       .from("monthly_promises")
       .select("*")
@@ -87,6 +82,13 @@ export default function MonthlyPromisePage() {
     setDailyPromises(data || []);
   };
 
+  useEffect(() => {
+    // State is only set after the request returns.
+    (async () => {
+      await loadPromises();
+    })();
+  }, []);
+
   return (
     <main className="min-h-screen bg-[#faf8f2]">
 
@@ -105,7 +107,7 @@ export default function MonthlyPromisePage() {
         </h1>
 
         <p className="mx-auto mt-4 max-w-xl text-sm leading-6 text-white/70">
-          God's promise for every month and every day.
+          God&apos;s promise for every month and every day.
         </p>
 
       </section>
@@ -171,7 +173,10 @@ export default function MonthlyPromisePage() {
                       )
                     }
                   >
-                    <img
+                    <Image
+                      width={1000}
+                      height={1400}
+                      sizes="(min-width: 768px) 700px, 100vw"
                       src={
                         selectedMonth.month_promise_image
                       }
@@ -226,7 +231,10 @@ export default function MonthlyPromisePage() {
 
                       <div className="aspect-square overflow-hidden bg-[#faf8f2]">
 
-                        <img
+                        <Image
+                          width={300}
+                          height={300}
+                          sizes="(min-width: 768px) 220px, 50vw"
                           src={item.image_url}
                           alt={`Day ${item.day}`}
                           className="h-full w-full object-contain p-1 transition duration-300 group-hover:scale-[1.03]"
@@ -277,10 +285,13 @@ export default function MonthlyPromisePage() {
             className="flex max-h-[95vh] max-w-5xl items-center justify-center"
             onClick={(e) => e.stopPropagation()}
           >
-            <img
+            <Image
+              width={1400}
+              height={1800}
+              sizes="100vw"
               src={selectedImage}
               alt="Promise"
-              className="max-h-[92vh] max-w-full rounded-lg object-contain shadow-2xl"
+              className="h-auto w-auto max-h-[92vh] max-w-full rounded-lg object-contain shadow-2xl"
             />
           </div>
 

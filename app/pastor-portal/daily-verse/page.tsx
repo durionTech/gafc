@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { BookOpen, Save, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import PastorSidebar from "@/components/PastorSidebar";
@@ -15,29 +14,11 @@ function getLocalDate() {
 }
 
 export default function DailyVerseAdminPage() {
-  const router = useRouter();
-
   const [date, setDate] = useState(getLocalDate());
   const [verse, setVerse] = useState("");
   const [reference, setReference] = useState("");
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
-
-  useEffect(() => {
-    async function checkLogin() {
-      const { data } = await supabase.auth.getUser();
-
-      if (!data.user) {
-        router.replace("/admin/login");
-        return;
-      }
-
-      setLoading(false);
-    }
-
-    checkLogin();
-  }, [router]);
 
   useEffect(() => {
     if (!date) return;
@@ -90,14 +71,6 @@ export default function DailyVerseAdminPage() {
     setMessage({ text: "Daily Bible verse saved successfully!", isError: false });
   }
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#faf8f2]">
-        <Loader2 className="animate-spin text-[#8b1e1e]" size={32} />
-      </div>
-    );
-  }
-
   return (
     <PastorSidebar>
       {/* PAGE HEADER */}
@@ -128,10 +101,10 @@ export default function DailyVerseAdminPage() {
           <form onSubmit={saveVerse} className="mt-6 space-y-6">
             {/* VERSE DATE */}
             <div>
-              <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#151512]">
+              <label htmlFor="daily-verse-date" className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#151512]">
                 Verse Date
               </label>
-              <input
+              <input id="daily-verse-date"
                 type="date"
                 required
                 value={date}
@@ -142,10 +115,10 @@ export default function DailyVerseAdminPage() {
 
             {/* BIBLE VERSE TEXT */}
             <div>
-              <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#151512]">
+              <label htmlFor="daily-verse-verse" className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#151512]">
                 Bible Verse Text
               </label>
-              <textarea
+              <textarea id="daily-verse-verse"
                 required
                 rows={5}
                 value={verse}
@@ -157,10 +130,10 @@ export default function DailyVerseAdminPage() {
 
             {/* BIBLE REFERENCE */}
             <div>
-              <label className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#151512]">
+              <label htmlFor="daily-verse-reference" className="mb-2 block text-xs font-bold uppercase tracking-wider text-[#151512]">
                 Bible Reference
               </label>
-              <input
+              <input id="daily-verse-reference"
                 type="text"
                 required
                 value={reference}

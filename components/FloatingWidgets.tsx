@@ -39,7 +39,7 @@ export default function FloatingWidgets() {
   };
 
   // DO NOT RENDER ON PASTOR PORTAL / ADMIN PAGES
-  if (pathname.startsWith("/pastor-portal") || pathname.startsWith("/admin")) {
+  if (pathname.startsWith("/pastor-portal")) {
     return null;
   }
 

@@ -5,7 +5,37 @@ import { supabase } from "@/lib/supabaseClient";
 import TopBar from "@/components/TopBar";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { pageMeta } from "@/lib/site";
+import { canOptimize, isImageSource } from "@/lib/files";
 import { Calendar, User, ArrowLeft } from "lucide-react";
+
+export const revalidate = 300;
+
+// Posts are built on first visit, then cached.
+export async function generateStaticParams() {
+  return [];
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const { data: post } = await supabase
+    .from("blogs")
+    .select("title, excerpt, cover_image")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (!post) return { title: "Article not found" };
+  return pageMeta(
+    post.title,
+    post.excerpt || post.title,
+    `/blog/${slug}`,
+    post.cover_image || undefined
+  );
+}
 
 export default async function BlogPostPage({
   params,
@@ -16,11 +46,13 @@ export default async function BlogPostPage({
   const resolvedParams = await params;
   const slug = resolvedParams.slug;
 
-  const { data: post } = await supabase
+  const { data: post, error } = await supabase
     .from("blogs")
     .select("*")
     .eq("slug", slug)
-    .single();
+    .maybeSingle();
+
+  if (error) throw error;
 
   if (!post) {
     notFound();
@@ -55,10 +87,11 @@ export default async function BlogPostPage({
           </span>
         </div>
 
-        {post.cover_image && (
+        {isImageSource(post.cover_image) && (
           <div className="relative mb-8 h-[350px] w-full overflow-hidden rounded-2xl shadow-md">
             <Image
               src={post.cover_image}
+              unoptimized={!canOptimize(post.cover_image, process.env.NEXT_PUBLIC_SUPABASE_URL)}
               alt={post.title}
               fill
               className="object-cover"

@@ -46,36 +46,6 @@ export default function Footer() {
               fellowship, prayer and sharing the love of Jesus Christ
               with our community.
             </p>
-     <div className="mt-7 flex gap-3">
-
-  {/* Facebook */}
-  <a
-    href="#"
-    aria-label="Facebook"
-    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 transition hover:border-[#D4AF37] hover:bg-[#D4AF37] hover:text-black"
-  >
-    <span className="text-sm font-bold">f</span>
-  </a>
-
-  {/* Instagram */}
-  <a
-    href="#"
-    aria-label="Instagram"
-    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 transition hover:border-[#D4AF37] hover:bg-[#D4AF37] hover:text-black"
-  >
-    <span className="text-[11px] font-bold">IG</span>
-  </a>
-
-  {/* YouTube */}
-  <a
-    href="#"
-    aria-label="YouTube"
-    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-white/5 transition hover:border-[#D4AF37] hover:bg-[#D4AF37] hover:text-black"
-  >
-    <span className="text-[11px] font-bold">YT</span>
-  </a>
-
-</div>
             
           </div>
 
@@ -108,40 +78,11 @@ export default function Footer() {
 
               <li>
                 <Link
-                  href="/sermons"
-                  className="text-gray-400 transition hover:text-white"
-                >
-                  Sermons
-                </Link>
-              </li>
-
-              <li>
-                <Link
                   href="/events"
                   className="text-gray-400 transition hover:text-white"
                 >
                   Events
                 </Link>
-              </li>
-
-              <li>
-                <Link
-                  href="/gallery"
-                  className="text-gray-400 transition hover:text-white"
-                >
-                  Gallery
-                </Link>
-              </li>
-
-              <li>
-                <Link
-                  href="/contact"
-                  className="text-gray-400 transition hover:text-white"
-                >
-                  Contact
-                </Link>
-
-
               </li>
 
 <li>
@@ -160,24 +101,6 @@ export default function Footer() {
             </h3>
 
             <div className="space-y-5">
-
-              <div>
-                <p className="text-sm font-semibold text-white">
-                  Lord's Day Gathering
-                </p>
-                <p className="mt-1 text-sm text-gray-400">
-                  Sunday • 9:00 AM
-                </p>
-              </div>
-
-              <div>
-                <p className="text-sm font-semibold text-white">
-                  Midweek Gathering
-                </p>
-                <p className="mt-1 text-sm text-gray-400">
-                  Wednesday • 7:00 PM
-                </p>
-              </div>
 
               <Link
                 href="/watch-online"
@@ -205,7 +128,7 @@ export default function Footer() {
                 <p className="text-sm leading-6 text-gray-400">
                   Grace Apostolic Faith Church Trust
                   <br />
-                  Chennai, Tamil NaduNo:25, Thendral Nagar, 4th Main Road, Hindu College, Pattabiram, Chennai :-600072
+                  No. 25, Thendral Nagar, 4th Main Road, Hindu College, Pattabiram, Chennai - 600072, Tamil Nadu
                 </p>
               </div>
 
@@ -224,10 +147,10 @@ export default function Footer() {
                 <Mail className="h-5 w-5 shrink-0 text-[#D4AF37]" />
 
                 <a
-                  href="mailto: gafc.official@gmail.com"
+                  href="mailto:gafc.official@gmail.com"
                   className="break-all text-sm text-gray-400 transition hover:text-white"
                 >
-                   gafc.official@gmail.com
+                  gafc.official@gmail.com
                 </a>
               </div>
 

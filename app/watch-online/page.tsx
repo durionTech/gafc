@@ -3,21 +3,16 @@
 import { useState } from "react";
 import {
   Play,
-  Heart,
-  BookOpen,
-  Bell,
   Send,
   Loader2,
   CheckCircle2,
   Tv,
-  Calendar,
 } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { supabase } from "@/lib/supabaseClient";
 export default function WatchOnlinePage() {
-  const [activeTab, setActiveTab] = useState<"prayer" | "notes" | "bulletin">("prayer");
   // Prayer Request Form State
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -30,6 +25,10 @@ export default function WatchOnlinePage() {
 
   const handlePrayerSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (new FormData(e.currentTarget as HTMLFormElement).get("website")) {
+      setSubmitted(true);
+      return;
+    }
     if (!name || !prayerRequest) {
       alert("Please fill in your name and prayer request.");
       return;
@@ -49,7 +48,7 @@ export default function WatchOnlinePage() {
     setSubmitting(false);
 
     if (error) {
-      alert("Submission failed: " + error.message);
+      alert("Sorry, your request could not be sent. Please try again, or contact us on WhatsApp.");
     } else {
       setSubmitted(true);
       setName("");
@@ -129,53 +128,11 @@ export default function WatchOnlinePage() {
             </div>
           </div>
 
-          {/* RIGHT COLUMN: QUICK TABS COMPANION (4 COLS) */}
+          {/* RIGHT COLUMN: PRAYER REQUEST (4 COLS) */}
           <div className="lg:col-span-4 flex flex-col rounded-2xl bg-white border border-[#d4af37]/30 shadow-md overflow-hidden min-h-[500px]">
             
-            {/* TAB BUTTONS HEADER */}
-            <div className="grid grid-cols-3 border-b border-black/10 bg-[#faf8f2]">
-              <button
-                onClick={() => setActiveTab("prayer")}
-                className={`flex flex-col items-center justify-center gap-1 py-3 text-xs font-bold transition border-b-2 ${
-                  activeTab === "prayer"
-                    ? "border-[#8b1e1e] bg-white text-[#8b1e1e]"
-                    : "border-transparent text-gray-500 hover:text-black"
-                }`}
-              >
-                <Heart size={16} />
-                <span>Live Prayer</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab("notes")}
-                className={`flex flex-col items-center justify-center gap-1 py-3 text-xs font-bold transition border-b-2 ${
-                  activeTab === "notes"
-                    ? "border-[#8b1e1e] bg-white text-[#8b1e1e]"
-                    : "border-transparent text-gray-500 hover:text-black"
-                }`}
-              >
-                <BookOpen size={16} />
-                <span>Scripture</span>
-              </button>
-
-              <button
-                onClick={() => setActiveTab("bulletin")}
-                className={`flex flex-col items-center justify-center gap-1 py-3 text-xs font-bold transition border-b-2 ${
-                  activeTab === "bulletin"
-                    ? "border-[#8b1e1e] bg-white text-[#8b1e1e]"
-                    : "border-transparent text-gray-500 hover:text-black"
-                }`}
-              >
-                <Bell size={16} />
-                <span>Bulletin</span>
-              </button>
-            </div>
-
-            {/* TAB CONTENT AREA */}
             <div className="p-5 flex-1 flex flex-col justify-between">
-              
-              {/* TAB 1: LIVE PRAYER REQUEST FORM */}
-              {activeTab === "prayer" && (
+              {/* LIVE PRAYER REQUEST FORM */}
                 <div className="space-y-4">
                   <div>
                     <h3 className="font-[var(--font-playfair)] text-lg font-bold text-[#151512]">
@@ -202,14 +159,17 @@ export default function WatchOnlinePage() {
                     </div>
                   ) : (
                     <form onSubmit={handlePrayerSubmit} className="space-y-3">
+                      {/* Hidden from people; bots that fill every field give themselves away. */}
+                      <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
                       <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1">
+                        <label htmlFor="watch-online-name" className="block text-xs font-bold text-gray-700 mb-1">
                           Your Name *
                         </label>
-                        <input
+                        <input id="watch-online-name"
                           type="text"
                           required
                           value={name}
+                          maxLength={200}
                           onChange={(e) => setName(e.target.value)}
                           placeholder="John Doe"
                           className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#8b1e1e] focus:outline-hidden"
@@ -217,25 +177,27 @@ export default function WatchOnlinePage() {
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1">
+                        <label htmlFor="watch-online-phone" className="block text-xs font-bold text-gray-700 mb-1">
                           WhatsApp Number
                         </label>
-                        <input
+                        <input id="watch-online-phone"
                           type="tel"
                           value={phone}
+                          maxLength={30}
                           onChange={(e) => setPhone(e.target.value)}
                           placeholder="+91 9876543210"
                           className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#8b1e1e] focus:outline-hidden"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-gray-700 mb-1">
+                        <label htmlFor="watch-online-prayerRequest" className="block text-xs font-bold text-gray-700 mb-1">
                           Prayer Request *
                         </label>
-                        <textarea
+                        <textarea id="watch-online-prayerRequest"
                           required
                           rows={4}
                           value={prayerRequest}
+                          maxLength={5000}
                           onChange={(e) => setPrayerRequest(e.target.value)}
                           placeholder="Write your prayer request here..."
                           className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#8b1e1e] focus:outline-hidden"
@@ -256,88 +218,6 @@ export default function WatchOnlinePage() {
                     </form>
                   )}
                 </div>
-              )}
-              {/* TAB 2: SCRIPTURE / SERMON NOTES */}
-              {activeTab === "notes" && (
-                <div className="space-y-4">
-                  <div>
-                    <span className="rounded-full bg-[#d4af37]/20 px-2.5 py-0.5 text-[10px] font-bold text-[#8b1e1e] uppercase">
-                      Today's Message
-                    </span>
-                    <h3 className="mt-2 font-[var(--font-playfair)] text-xl font-bold text-[#151512]">
-                      Walking by Faith, Not by Sight
-                    </h3>
-                  </div>
-                  <div className="rounded-xl bg-[#faf8f2] p-4 border border-black/5 space-y-2">
-                    <p className="text-xs font-bold text-[#8b1e1e] uppercase tracking-wider">
-                      Main Scripture
-                    </p>
-                    <blockquote className="text-xs italic text-gray-700 leading-relaxed">
-                      &ldquo;For we walk by faith, not by sight.&rdquo;
-                      <span className="block not-italic font-bold text-black mt-1">
-                        — 2 Corinthians 5:7
-                      </span>
-                    </blockquote>
-                  </div>
-                  <div className="space-y-2">
-                    <p className="text-xs font-bold text-gray-800">Sermon Outline:</p>
-                    <ul className="space-y-2 text-xs text-gray-600">
-                      <li className="flex items-start gap-2">
-                        <span className="font-bold text-[#8b1e1e]">1.</span>
-                        Anchoring your heart in God&apos;s promises.
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="font-bold text-[#8b1e1e]">2.</span>
-                        Overcoming fear in uncertain times.
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <span className="font-bold text-[#8b1e1e]">3.</span>
-                        Living a life pleasing to the Lord.
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 3: DIGITAL BULLETIN & ANNOUNCEMENTS */}
-              {activeTab === "bulletin" && (
-                <div className="space-y-4">
-                  <div>
-                    <h3 className="font-[var(--font-playfair)] text-lg font-bold text-[#151512]">
-                      Weekly Church Announcements
-                    </h3>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      Stay connected with church activities and events.
-                    </p>
-                  </div>
-                  <div className="space-y-3">
-                    <div className="rounded-xl border border-black/10 p-3 bg-white shadow-2xs">
-                      <div className="flex items-center gap-2 text-xs font-bold text-[#8b1e1e]">
-                        <Calendar size={14} /> Midweek Prayer Service
-                      </div>
-                      <p className="mt-1 text-xs text-gray-600">
-                        Join us every Wednesday at 5:00 AM for morning prayer.
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-black/10 p-3 bg-white shadow-2xs">
-                      <div className="flex items-center gap-2 text-xs font-bold text-[#8b1e1e]">
-                        <Calendar size={14} /> Youth Fellowship Gathering
-                      </div>
-                      <p className="mt-1 text-xs text-gray-600">
-                        Special youth service this Saturday at 6:00 PM.
-                      </p>
-                    </div>
-                   <div className="rounded-xl border border-[#d4af37]/40 p-3 bg-[#faf8f2]">
-                      <p className="text-xs font-bold text-[#151512]">
-                        Sunday School
-                      </p>
-                      <p className="mt-1 text-xs text-gray-600">
-                        Every Sunday morning at 8:30 AM before Divine Worship.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         </div>

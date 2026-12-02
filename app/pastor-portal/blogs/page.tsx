@@ -1,18 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   BookOpen,
   Plus,
   Trash2,
   Loader2,
   Calendar,
-  Image as ImageIcon,
   CheckCircle2,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 import PastorSidebar from "@/components/PastorSidebar";
+import { uniqueSlug } from "@/lib/slug";
 
 type BlogPost = {
   id: string;
@@ -26,8 +25,6 @@ type BlogPost = {
 };
 
 export default function PastorBlogsPage() {
-  const router = useRouter();
-
   const [blogs, setBlogs] = useState<BlogPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -40,21 +37,7 @@ export default function PastorBlogsPage() {
   const [coverImage, setCoverImage] = useState("");
   const [author, setAuthor] = useState("Pastor Samuel");
 
-  useEffect(() => {
-    checkUser();
-  }, []);
-
-  const checkUser = async () => {
-    const { data } = await supabase.auth.getUser();
-    if (!data.user) {
-      router.push("/admin/login");
-      return;
-    }
-    loadBlogs();
-  };
-
   const loadBlogs = async () => {
-    setLoading(true);
     const { data, error } = await supabase
       .from("blogs")
       .select("*")
@@ -85,7 +68,19 @@ export default function PastorBlogsPage() {
     }
 
     setSubmitting(true);
-    const slug = generateSlug(title);
+    // Tamil-only titles leave nothing after generateSlug, hence the fallback.
+    const base = generateSlug(title) || `post-${Date.now()}`;
+    const { data: taken, error: slugError } = await supabase
+      .from("blogs")
+      .select("slug")
+      .like("slug", `${base}%`);
+
+    if (slugError) {
+      setSubmitting(false);
+      alert("Error publishing blog: " + slugError.message);
+      return;
+    }
+    const slug = uniqueSlug(base, taken.map((row) => row.slug));
 
     const { error } = await supabase.from("blogs").insert([
       {
@@ -124,6 +119,13 @@ export default function PastorBlogsPage() {
     }
   };
 
+  useEffect(() => {
+    // State is only set after the request returns.
+    (async () => {
+      await loadBlogs();
+    })();
+  }, []);
+
   return (
     <PastorSidebar>
       {/* PAGE HEADER */}
@@ -156,10 +158,10 @@ export default function PastorBlogsPage() {
           <form onSubmit={handleCreateBlog} className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
+                <label htmlFor="blogs-title" className="block text-xs font-bold text-gray-700 mb-1">
                   Article Title *
                 </label>
-                <input
+                <input id="blogs-title"
                   type="text"
                   required
                   value={title}
@@ -170,10 +172,10 @@ export default function PastorBlogsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-gray-700 mb-1">
+                <label htmlFor="blogs-author" className="block text-xs font-bold text-gray-700 mb-1">
                   Author Name
                 </label>
-                <input
+                <input id="blogs-author"
                   type="text"
                   value={author}
                   onChange={(e) => setAuthor(e.target.value)}
@@ -184,10 +186,10 @@ export default function PastorBlogsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
+              <label htmlFor="blogs-coverImage" className="block text-xs font-bold text-gray-700 mb-1">
                 Cover Image URL (Optional)
               </label>
-              <input
+              <input id="blogs-coverImage"
                 type="url"
                 value={coverImage}
                 onChange={(e) => setCoverImage(e.target.value)}
@@ -197,10 +199,10 @@ export default function PastorBlogsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
+              <label htmlFor="blogs-excerpt" className="block text-xs font-bold text-gray-700 mb-1">
                 Short Excerpt (Summary for Cards)
               </label>
-              <input
+              <input id="blogs-excerpt"
                 type="text"
                 value={excerpt}
                 onChange={(e) => setExcerpt(e.target.value)}
@@ -210,10 +212,10 @@ export default function PastorBlogsPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-700 mb-1">
+              <label htmlFor="blogs-content" className="block text-xs font-bold text-gray-700 mb-1">
                 Full Article Content *
               </label>
-              <textarea
+              <textarea id="blogs-content"
                 required
                 rows={8}
                 value={content}

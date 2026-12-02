@@ -1,6 +1,7 @@
 import TopBar from "@/components/TopBar";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import { pageMeta } from "@/lib/site";
 const testimonials = [
   {
     id: "as6P7_r4EPw",
@@ -10,31 +11,22 @@ const testimonials = [
     start: 3483, // 58:03
   },
   {
-    id: "8BSOTc2iJyw?si=gWEaCNkMl6rStwqy",
+    id: "8BSOTc2iJyw",
     title: "Miraculously Healed",
     description: "A testimony of God's healing and faithfulness.",
   },
   {
-    id: "OyIZGr0Nsdo?si=-0p1C37pvNf1w6lT",
+    id: "OyIZGr0Nsdo",
     title: "God's Faithfulness",
     description: "A powerful testimony of faith and answered prayer.",
   },
-  {
-    id: "YOUR_VIDEO_ID_4",
-    title: "A Life Changed by God",
-    description: "A testimony of God's grace and transformation.",
-  },
-  {
-    id: "YOUR_VIDEO_ID_5",
-    title: "God Answered My Prayer",
-    description: "A testimony of prayer, faith and God's goodness.",
-  },
-  {
-    id: "YOUR_VIDEO_ID_6",
-    title: "Walking in Faith",
-    description: "A testimony of hope, faith and God's guidance.",
-  },
 ];
+export const metadata = pageMeta(
+  "Testimonies",
+  "Testimonies of healing, faithfulness and answered prayer.",
+  "/testimonials"
+);
+
 export default function TestimonialsPage() {
   return (
     <main className="min-h-screen bg-[#faf8f2]">

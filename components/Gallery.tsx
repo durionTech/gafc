@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useCallback, useMemo } from "react";
+import Image from "next/image";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import {
   X,
   Loader2,
@@ -17,6 +18,7 @@ type GalleryItem = {
   title: string;
   image_url: string;
   event_name?: string | null;
+  is_banner?: boolean | null;
   created_at?: string;
 };
 
@@ -70,7 +72,16 @@ export default function Gallery() {
       }
     }
 
-    return Array.from(map.values());
+    // The uploaded banner is the cover page; it is not repeated as a photo.
+    return Array.from(map.values(), (group) => {
+      const banner = group.items.find((item) => item.is_banner);
+      if (!banner) return group;
+      return {
+        ...group,
+        coverImage: banner.image_url,
+        items: group.items.filter((item) => item !== banner),
+      };
+    });
   }, [galleryImages]);
 
   // Total pages inside book: 1 (Event Banner) + event photos count
@@ -127,9 +138,36 @@ export default function Gallery() {
     }
   }, [bookPage, turnToPage]);
 
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const isOpen = activeBook !== null;
+
+  // Move focus into the viewer, and give it back to the photo on close.
+  useEffect(() => {
+    if (!isOpen) return;
+    const opener = document.activeElement as HTMLElement | null;
+    dialogRef.current?.querySelector("button")?.focus();
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = "";
+      opener?.focus();
+    };
+  }, [isOpen]);
+
   useEffect(() => {
     if (!activeBook) return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Tab") {
+        // Keep Tab inside the viewer.
+        const buttons = Array.from(
+          dialogRef.current?.querySelectorAll<HTMLElement>("button:not([disabled])") ?? []
+        );
+        const edge = e.shiftKey ? buttons[0] : buttons.at(-1);
+        const inside = dialogRef.current?.contains(document.activeElement);
+        if (!inside || document.activeElement === edge) {
+          e.preventDefault();
+          (e.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
+        }
+      }
       if (e.key === "Escape") closeBook();
       if (e.key === "ArrowRight") handleNextPage();
       if (e.key === "ArrowLeft") handlePrevPage();
@@ -162,7 +200,7 @@ export default function Gallery() {
         <div className="text-center">
           <div className="mb-4 flex items-center justify-center gap-3">
             <span className="h-px w-8 bg-[#c69b32]" />
-            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9b751b]">
+            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#85620f]">
               Church Life
             </span>
             <span className="h-px w-8 bg-[#c69b32]" />
@@ -198,9 +236,12 @@ export default function Gallery() {
                 onClick={() => openBookForItem(image)}
                 className="group relative overflow-hidden rounded-lg bg-white shadow-xs text-left"
               >
-                <img
+                <Image
+                  width={600}
+                  height={400}
+                  sizes="(min-width: 768px) 33vw, 50vw"
                   src={image.image_url}
-                  alt={image.title}
+                  alt={image.event_name ? `${image.event_name} photo` : image.title}
                   className="h-52 w-full object-cover transition duration-500 group-hover:scale-105 sm:h-64"
                 />
 
@@ -208,15 +249,17 @@ export default function Gallery() {
                 <div className="absolute inset-0 bg-black/0 transition duration-300 group-hover:bg-black/40" />
 
                 {/* Title */}
-                <div className="absolute bottom-0 left-0 right-0 translate-y-full bg-black/75 px-4 py-3 text-left transition duration-300 group-hover:translate-y-0">
+                <div className="absolute bottom-0 left-0 right-0 translate-y-full bg-black/75 px-4 py-3 text-left transition duration-300 group-hover:translate-y-0 group-focus-visible:translate-y-0">
                   {image.event_name && (
-                    <span className="mb-1 inline-block rounded-sm bg-[#8b1e1e] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#d4af37]">
+                    <span className="mb-1 inline-block rounded-sm bg-[#8b1e1e] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#e0b83f]">
                       {image.event_name}
                     </span>
                   )}
-                  <p className="text-xs font-semibold text-white">
-                    {image.title}
-                  </p>
+                  {!image.event_name && (
+                    <p className="text-xs font-semibold text-white">
+                      {image.title}
+                    </p>
+                  )}
                 </div>
               </button>
             ))}
@@ -227,19 +270,23 @@ export default function Gallery() {
       {/* BOOK VIEW MODAL ON CARD CLICK */}
       {activeBook && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-3 sm:p-6 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 p-3 sm:p-6 backdrop-blur-sm"
           onClick={closeBook}
         >
           <div
             className="relative w-full max-w-3xl rounded-2xl border border-[#d4af37]/40 bg-[#faf8f2] p-4 sm:p-6 text-[#17130f] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
+            ref={dialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={activeBook.eventName}
           >
             {/* Top Bar */}
             <div className="mb-4 flex items-center justify-between gap-3 border-b border-black/10 pb-3">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#8b1e1e]">
                 <BookOpen size={16} />
                 <span>{activeBook.eventName}</span>
-                <span className="rounded-full bg-[#8b1e1e]/10 px-2.5 py-0.5 text-[11px]">
+                <span className="whitespace-nowrap rounded-full bg-[#8b1e1e]/10 px-2.5 py-0.5 text-[11px]">
                   Page {bookPage + 1} / {totalBookPages}
                 </span>
               </div>
@@ -271,7 +318,10 @@ export default function Gallery() {
                 {bookPage === 0 ? (
                   /* PAGE 1: EVENT BANNER DESIGN */
                   <div className="relative flex min-h-[340px] sm:min-h-[430px] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#151512] via-[#5a1414] to-[#8b1e1e] p-6 sm:p-10 text-white">
-                    <img
+                    <Image
+                      width={768}
+                      height={430}
+                      sizes="(min-width: 768px) 768px, 100vw"
                       src={activeBook.coverImage}
                       alt={activeBook.eventName}
                       className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20"
@@ -316,15 +366,18 @@ export default function Gallery() {
                     return (
                       <div className="relative flex min-h-[340px] sm:min-h-[430px] flex-col justify-between bg-[#151512] text-white">
                         <div className="relative flex-1 overflow-hidden">
-                          <img
+                          <Image
+                            width={1200}
+                            height={900}
+                            sizes="(min-width: 768px) 768px, 100vw"
                             src={photo.image_url}
-                            alt={photo.title}
+                            alt={`${activeBook.eventName}, photo ${bookPage}`}
                             className="h-full max-h-[380px] sm:max-h-[430px] w-full object-contain bg-black"
                           />
                         </div>
                         <div className="border-t border-white/10 bg-[#151512]/95 px-5 py-3.5 flex items-center justify-between gap-3">
                           <p className="text-xs sm:text-sm font-semibold text-white">
-                            {photo.title}
+                            {activeBook.eventName}
                           </p>
                           <span className="shrink-0 text-[11px] text-[#d4af37]">
                             Photo {bookPage} of {activeBook.items.length}
@@ -338,7 +391,7 @@ export default function Gallery() {
             </div>
 
             {/* Bottom Page Turn Controls */}
-            <div className="mt-4 flex items-center justify-between gap-3">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={handlePrevPage}
@@ -348,7 +401,7 @@ export default function Gallery() {
                 <ChevronLeft size={15} /> Previous Page
               </button>
 
-              <div className="flex items-center gap-1.5">
+              <div className="order-first flex w-full flex-wrap items-center justify-center sm:order-none sm:w-auto sm:flex-1">
                 {Array.from({ length: totalBookPages }).map((_, idx) => (
                   <button
                     key={idx}
@@ -357,12 +410,17 @@ export default function Gallery() {
                       turnToPage(idx, idx > bookPage ? "next" : "prev")
                     }
                     aria-label={`Page ${idx + 1}`}
-                    className={`h-2 rounded-full transition-all ${
-                      idx === bookPage
-                        ? "w-6 bg-[#8b1e1e]"
-                        : "w-2 bg-black/20 hover:bg-[#c69b32]"
-                    }`}
-                  />
+                    aria-current={idx === bookPage ? "page" : undefined}
+                    className="group/dot flex h-6 min-w-6 items-center justify-center"
+                  >
+                    <span
+                      className={`h-2 rounded-full transition-all ${
+                        idx === bookPage
+                          ? "w-6 bg-[#8b1e1e]"
+                          : "w-2 bg-black/20 group-hover/dot:bg-[#c69b32]"
+                      }`}
+                    />
+                  </button>
                 ))}
               </div>
 

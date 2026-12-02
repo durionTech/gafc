@@ -9,7 +9,6 @@ import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
 } from "lucide-react";
 import { supabase } from "@/lib/supabaseClient";
 
@@ -22,85 +21,108 @@ type GalleryItem = {
   created_at?: string;
 };
 
+// One event: its uploaded banner (the poster page), if any, then its photos.
 type EventGroup = {
   eventName: string;
-  coverImage: string;
+  banner: GalleryItem | null;
   items: GalleryItem[];
 };
+
+const groupKey = (item: GalleryItem) =>
+  (item.event_name || item.title || "Church Moments").trim();
 
 export default function Gallery() {
   const [galleryImages, setGalleryImages] = useState<GalleryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [brokenIds, setBrokenIds] = useState<Set<string>>(new Set());
 
   // Selected event book state
   const [activeBook, setActiveBook] = useState<EventGroup | null>(null);
-  // 0 = Event Banner Page, 1..N = Event Photos
   const [bookPage, setBookPage] = useState(0);
   const [flipState, setFlipState] = useState<"next" | "prev" | null>(null);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
 
   useEffect(() => {
-    async function fetchGallery() {
+    let active = true;
+
+    (async () => {
       const { data, error } = await supabase
         .from("gallery")
         .select("*")
         .order("created_at", { ascending: false });
 
-      if (!error && data) {
+      if (!active) return;
+      if (error || !data) {
+        setFailed(true);
+      } else {
         setGalleryImages(data);
+        setFailed(false);
       }
       setLoading(false);
-    }
+    })();
 
-    fetchGallery();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
 
-  // Group gallery photos by event_name (fallback to title if event_name is empty)
+  const retry = () => {
+    setLoading(true);
+    setFailed(false);
+    setAttempt((n) => n + 1);
+  };
+
+  // Group photos by event; the banner is the poster page and is not repeated as a photo.
   const eventGroups = useMemo<EventGroup[]>(() => {
     const map = new Map<string, EventGroup>();
 
     for (const item of galleryImages) {
-      const key = (item.event_name || item.title || "Church Moments").trim();
-      const existing = map.get(key);
-      if (existing) {
-        existing.items.push(item);
-      } else {
-        map.set(key, {
-          eventName: key,
-          coverImage: item.image_url,
-          items: [item],
-        });
-      }
+      const key = groupKey(item);
+      const group = map.get(key) ?? { eventName: key, banner: null, items: [] };
+      if (item.is_banner && !group.banner) group.banner = item;
+      else group.items.push(item);
+      map.set(key, group);
     }
 
-    // The uploaded banner is the cover page; it is not repeated as a photo.
-    return Array.from(map.values(), (group) => {
-      const banner = group.items.find((item) => item.is_banner);
-      if (!banner) return group;
-      return {
-        ...group,
-        coverImage: banner.image_url,
-        items: group.items.filter((item) => item !== banner),
-      };
-    });
+    return Array.from(map.values());
   }, [galleryImages]);
 
-  // Total pages inside book: 1 (Event Banner) + event photos count
-  const totalBookPages = activeBook ? activeBook.items.length + 1 : 0;
+  // Screen-reader names that tell photos of one event apart.
+  const labels = useMemo(() => {
+    const names = new Map<string, string>();
+    for (const group of eventGroups) {
+      if (group.banner) names.set(group.banner.id, `${group.eventName} poster`);
+      group.items.forEach((item, i) =>
+        names.set(item.id, `${group.eventName}, photo ${i + 1} of ${group.items.length}`)
+      );
+    }
+    return names;
+  }, [eventGroups]);
 
+  const posterOffset = activeBook?.banner ? 1 : 0;
+  const totalBookPages = activeBook ? activeBook.items.length + posterOffset : 0;
+  const onPoster = Boolean(activeBook?.banner) && bookPage === 0;
+  const pageItem = activeBook
+    ? onPoster
+      ? activeBook.banner
+      : activeBook.items[bookPage - posterOffset]
+    : null;
+
+  // Open the book on the photo that was clicked.
   const openBookForItem = (clickedItem: GalleryItem) => {
-    const key = (
-      clickedItem.event_name ||
-      clickedItem.title ||
-      "Church Moments"
-    ).trim();
-    const group = eventGroups.find((g) => g.eventName === key) || {
-      eventName: key,
-      coverImage: clickedItem.image_url,
-      items: [clickedItem],
-    };
+    const group = eventGroups.find((g) => g.eventName === groupKey(clickedItem));
+    if (!group) return;
+
+    const offset = group.banner ? 1 : 0;
+    const start =
+      group.banner?.id === clickedItem.id
+        ? 0
+        : group.items.findIndex((item) => item.id === clickedItem.id) + offset;
 
     setActiveBook(group);
-    setBookPage(0); // Always start on Page 0 (Event Banner)
+    setBookPage(Math.max(0, start));
     setFlipState(null);
   };
 
@@ -176,6 +198,32 @@ export default function Gallery() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [activeBook, handleNextPage, handlePrevPage]);
 
+  // A photo, or a note in its place if the file cannot be loaded.
+  const renderPhoto = (
+    item: GalleryItem,
+    size: { width: number; height: number; sizes: string; className: string; boxClass: string }
+  ) =>
+    brokenIds.has(item.id) ? (
+      <div
+        role="img"
+        aria-label={`${labels.get(item.id) ?? item.title} could not be loaded`}
+        className={`flex w-full flex-col items-center justify-center gap-2 bg-black/80 text-xs text-white/70 ${size.boxClass}`}
+      >
+        <ImageIcon size={28} className="text-[#c69b32]" />
+        Photo unavailable
+      </div>
+    ) : (
+      <Image
+        width={size.width}
+        height={size.height}
+        sizes={size.sizes}
+        src={item.image_url}
+        alt={labels.get(item.id) ?? item.title}
+        onError={() => setBrokenIds((prev) => new Set(prev).add(item.id))}
+        className={size.className}
+      />
+    );
+
   return (
     <section className="bg-[#f6f4ef] px-4 py-20 sm:px-6 lg:px-8">
       <style jsx>{`
@@ -218,8 +266,22 @@ export default function Gallery() {
 
         {/* Gallery Grid (Cards) */}
         {loading ? (
-          <div className="flex justify-center py-20">
+          <div role="status" aria-label="Loading photos" className="flex justify-center py-20">
             <Loader2 className="animate-spin text-[#8b1e1e]" size={32} />
+          </div>
+        ) : failed ? (
+          <div className="mt-12 rounded-2xl border border-black/5 bg-white p-12 text-center">
+            <ImageIcon size={36} className="mx-auto text-[#c69b32]" />
+            <p className="mt-3 text-sm font-semibold text-gray-700">
+              The photos could not be loaded right now.
+            </p>
+            <button
+              type="button"
+              onClick={retry}
+              className="mt-4 rounded-full bg-[#8b1e1e] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#6e1818]"
+            >
+              Try again
+            </button>
           </div>
         ) : galleryImages.length === 0 ? (
           <div className="mt-12 rounded-2xl border border-black/5 bg-white p-12 text-center">
@@ -236,14 +298,14 @@ export default function Gallery() {
                 onClick={() => openBookForItem(image)}
                 className="group relative overflow-hidden rounded-lg bg-white shadow-xs text-left"
               >
-                <Image
-                  width={600}
-                  height={400}
-                  sizes="(min-width: 768px) 33vw, 50vw"
-                  src={image.image_url}
-                  alt={image.event_name ? `${image.event_name} photo` : image.title}
-                  className="h-52 w-full object-cover transition duration-500 group-hover:scale-105 sm:h-64"
-                />
+                {renderPhoto(image, {
+                  width: 600,
+                  height: 400,
+                  sizes: "(min-width: 768px) 33vw, 50vw",
+                  className:
+                    "h-52 w-full object-cover transition duration-500 group-hover:scale-105 sm:h-64",
+                  boxClass: "h-52 sm:h-64",
+                })}
 
                 {/* Overlay */}
                 <div className="absolute inset-0 bg-black/0 transition duration-300 group-hover:bg-black/40" />
@@ -301,8 +363,18 @@ export default function Gallery() {
               </button>
             </div>
 
-            {/* Flipping Book Sheet */}
-            <div className="book-scene relative overflow-hidden rounded-xl border-2 border-[#2a1c14] bg-[#151512] shadow-xl">
+            {/* Flipping Book Sheet: the poster (full strength) or a photo; swipe to turn */}
+            <div
+              className="book-scene relative overflow-hidden rounded-xl border-2 border-[#2a1c14] bg-[#151512] shadow-xl"
+              onTouchStart={(e) => setTouchStartX(e.touches[0].clientX)}
+              onTouchEnd={(e) => {
+                if (touchStartX === null) return;
+                const diff = touchStartX - e.changedTouches[0].clientX;
+                if (diff > 40) handleNextPage();
+                if (diff < -40) handlePrevPage();
+                setTouchStartX(null);
+              }}
+            >
               <div
                 className={`book-sheet relative min-h-[340px] sm:min-h-[430px] w-full ${
                   flipState === "next"
@@ -315,77 +387,29 @@ export default function Gallery() {
                 {/* Book Spine Crease */}
                 <div className="pointer-events-none absolute inset-y-0 left-0 z-20 w-6 bg-gradient-to-r from-black/60 via-black/20 to-transparent" />
 
-                {bookPage === 0 ? (
-                  /* PAGE 1: EVENT BANNER DESIGN */
-                  <div className="relative flex min-h-[340px] sm:min-h-[430px] flex-col justify-between overflow-hidden bg-gradient-to-br from-[#151512] via-[#5a1414] to-[#8b1e1e] p-6 sm:p-10 text-white">
-                    <Image
-                      width={768}
-                      height={430}
-                      sizes="(min-width: 768px) 768px, 100vw"
-                      src={activeBook.coverImage}
-                      alt={activeBook.eventName}
-                      className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20"
-                    />
-
-                    <div className="relative z-10">
-                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#d4af37]/50 bg-[#d4af37]/20 px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-[#d4af37]">
-                        <Sparkles size={13} /> Event Cover Banner
+                {pageItem && (
+                  <div className="relative flex min-h-[340px] sm:min-h-[430px] flex-col justify-between bg-[#151512] text-white">
+                    <div className="relative flex-1 overflow-hidden">
+                      {renderPhoto(pageItem, {
+                        width: 1200,
+                        height: 900,
+                        sizes: "(min-width: 768px) 768px, 100vw",
+                        className:
+                          "h-full max-h-[380px] sm:max-h-[430px] w-full object-contain bg-black",
+                        boxClass: "h-[340px] sm:h-[430px]",
+                      })}
+                    </div>
+                    <div className="border-t border-white/10 bg-[#151512]/95 px-5 py-3.5 flex items-center justify-between gap-3">
+                      <p className="text-xs sm:text-sm font-semibold text-white">
+                        {activeBook.eventName}
+                      </p>
+                      <span className="shrink-0 text-[11px] text-[#d4af37]">
+                        {onPoster
+                          ? "Event poster"
+                          : `Photo ${bookPage - posterOffset + 1} of ${activeBook.items.length}`}
                       </span>
                     </div>
-
-                    <div className="relative z-10 my-auto py-6 text-center">
-                      <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#d4af37]">
-                        Grace Apostolic Faith Church
-                      </p>
-                      <h3 className="mt-3 font-serif text-3xl font-bold sm:text-5xl">
-                        {activeBook.eventName}
-                      </h3>
-                      <p className="mx-auto mt-3 max-w-lg text-xs leading-6 text-white/80 sm:text-sm">
-                        Cherished memories and moments from{" "}
-                        <strong>{activeBook.eventName}</strong>. Turn the page
-                        to view all {activeBook.items.length}{" "}
-                        {activeBook.items.length === 1 ? "photo" : "photos"}.
-                      </p>
-                    </div>
-
-                    <div className="relative z-10 flex items-center justify-between border-t border-white/15 pt-4 text-xs text-white/75">
-                      <span>Cover Page</span>
-                      <button
-                        type="button"
-                        onClick={handleNextPage}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#d4af37] px-4 py-2 font-bold text-[#151512] transition hover:bg-white"
-                      >
-                        Turn Page <ChevronRight size={15} />
-                      </button>
-                    </div>
                   </div>
-                ) : (
-                  /* SUBSEQUENT PAGES: SAME EVENT PHOTOS */
-                  (() => {
-                    const photo = activeBook.items[bookPage - 1];
-                    return (
-                      <div className="relative flex min-h-[340px] sm:min-h-[430px] flex-col justify-between bg-[#151512] text-white">
-                        <div className="relative flex-1 overflow-hidden">
-                          <Image
-                            width={1200}
-                            height={900}
-                            sizes="(min-width: 768px) 768px, 100vw"
-                            src={photo.image_url}
-                            alt={`${activeBook.eventName}, photo ${bookPage}`}
-                            className="h-full max-h-[380px] sm:max-h-[430px] w-full object-contain bg-black"
-                          />
-                        </div>
-                        <div className="border-t border-white/10 bg-[#151512]/95 px-5 py-3.5 flex items-center justify-between gap-3">
-                          <p className="text-xs sm:text-sm font-semibold text-white">
-                            {activeBook.eventName}
-                          </p>
-                          <span className="shrink-0 text-[11px] text-[#d4af37]">
-                            Photo {bookPage} of {activeBook.items.length}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })()
                 )}
               </div>
             </div>

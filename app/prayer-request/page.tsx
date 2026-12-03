@@ -4,7 +4,6 @@ import { useState } from "react";
 import TopBar from "@/components/TopBar";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { supabase } from "@/lib/supabaseClient";
 import {
   Heart,
   Loader2,
@@ -30,16 +29,13 @@ export default function PrayerRequestPage() {
       return;
     }
     setLoading(true);
-    const { error } = await supabase
-      .from("prayer_requests")
-      .insert({
-        name: name.trim(),
-        email: email.trim() || null,
-        phone: phone.trim() || null,
-        prayer_request: prayerRequest.trim(),
-      });
-    if (error) {
-      alert("Sorry, your request could not be sent. Please try again, or contact us on WhatsApp.");
+    const res = await fetch("/api/prayer-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, email, phone, request: prayerRequest }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      alert(res?.status === 429 ? "Too many requests. Please try again later, or contact us on WhatsApp." : "Sorry, your request could not be sent. Please try again, or contact us on WhatsApp.");
       setLoading(false);
       return;
     }

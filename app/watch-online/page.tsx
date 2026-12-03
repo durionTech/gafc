@@ -11,10 +11,10 @@ import {
 import TopBar from "@/components/TopBar";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { supabase } from "@/lib/supabaseClient";
 export default function WatchOnlinePage() {
   // Prayer Request Form State
   const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [prayerRequest, setPrayerRequest] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -36,22 +36,20 @@ export default function WatchOnlinePage() {
 
     setSubmitting(true);
 
-    const { error } = await supabase.from("prayer_requests").insert([
-      {
-        name,
-        phone: phone || null,
-        prayer_request: prayerRequest,
-        status: "new",
-      },
-    ]);
+    const res = await fetch("/api/prayer-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, email, phone, request: prayerRequest }),
+    }).catch(() => null);
 
     setSubmitting(false);
 
-    if (error) {
-      alert("Sorry, your request could not be sent. Please try again, or contact us on WhatsApp.");
+    if (!res?.ok) {
+      alert(res?.status === 429 ? "Too many requests. Please try again later, or contact us on WhatsApp." : "Sorry, your request could not be sent. Please try again, or contact us on WhatsApp.");
     } else {
       setSubmitted(true);
       setName("");
+      setEmail("");
       setPhone("");
       setPrayerRequest("");
     }
@@ -172,6 +170,20 @@ export default function WatchOnlinePage() {
                           maxLength={200}
                           onChange={(e) => setName(e.target.value)}
                           placeholder="John Doe"
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#8b1e1e] focus:outline-hidden"
+                        />
+                      </div>
+
+                      <div>
+                        <label htmlFor="watch-online-email" className="block text-xs font-bold text-gray-700 mb-1">
+                          Email (optional, for a confirmation)
+                        </label>
+                        <input id="watch-online-email"
+                          type="email"
+                          value={email}
+                          maxLength={320}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="you@example.com"
                           className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-[#8b1e1e] focus:outline-hidden"
                         />
                       </div>

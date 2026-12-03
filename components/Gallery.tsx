@@ -93,7 +93,7 @@ export default function Gallery() {
   const labels = useMemo(() => {
     const names = new Map<string, string>();
     for (const group of eventGroups) {
-      if (group.banner) names.set(group.banner.id, `${group.eventName} poster`);
+      if (group.banner) names.set(group.banner.id, `${group.eventName} cover`);
       group.items.forEach((item, i) =>
         names.set(item.id, `${group.eventName}, photo ${i + 1} of ${group.items.length}`)
       );
@@ -110,19 +110,10 @@ export default function Gallery() {
       : activeBook.items[bookPage - posterOffset]
     : null;
 
-  // Open the book on the photo that was clicked.
-  const openBookForItem = (clickedItem: GalleryItem) => {
-    const group = eventGroups.find((g) => g.eventName === groupKey(clickedItem));
-    if (!group) return;
-
-    const offset = group.banner ? 1 : 0;
-    const start =
-      group.banner?.id === clickedItem.id
-        ? 0
-        : group.items.findIndex((item) => item.id === clickedItem.id) + offset;
-
+  // A card opens its book at the cover.
+  const openBook = (group: EventGroup) => {
     setActiveBook(group);
-    setBookPage(Math.max(0, start));
+    setBookPage(0);
     setFlipState(null);
   };
 
@@ -292,39 +283,33 @@ export default function Gallery() {
           </div>
         ) : (
           <div className="mt-12 grid grid-cols-2 gap-4 md:grid-cols-3">
-            {galleryImages.map((image) => (
-              <button
-                key={image.id}
-                onClick={() => openBookForItem(image)}
-                className="group relative overflow-hidden rounded-lg bg-white shadow-xs text-left"
-              >
-                {renderPhoto(image, {
-                  width: 600,
-                  height: 400,
-                  sizes: "(min-width: 768px) 33vw, 50vw",
-                  className:
-                    "h-52 w-full object-cover transition duration-500 group-hover:scale-105 sm:h-64",
-                  boxClass: "h-52 sm:h-64",
-                })}
-
-                {/* Overlay */}
-                <div className="absolute inset-0 bg-black/0 transition duration-300 group-hover:bg-black/40" />
-
-                {/* Title */}
-                <div className="absolute bottom-0 left-0 right-0 translate-y-full bg-black/75 px-4 py-3 text-left transition duration-300 group-hover:translate-y-0 group-focus-visible:translate-y-0">
-                  {image.event_name && (
-                    <span className="mb-1 inline-block rounded-sm bg-[#8b1e1e] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#e0b83f]">
-                      {image.event_name}
-                    </span>
-                  )}
-                  {!image.event_name && (
-                    <p className="text-xs font-semibold text-white">
-                      {image.title}
+            {eventGroups.map((group) => {
+              const cover = group.banner ?? group.items[0];
+              const pages = group.items.length + (group.banner ? 1 : 0);
+              return (
+                <button
+                  key={group.eventName}
+                  onClick={() => openBook(group)}
+                  aria-label={`Open ${group.eventName} album, ${pages} ${pages === 1 ? "page" : "pages"}`}
+                  className="group relative overflow-hidden rounded-r-xl rounded-l-sm border-l-8 border-[#8b1e1e] bg-white text-left shadow-md transition hover:-translate-y-1 hover:shadow-xl"
+                >
+                  {renderPhoto(cover, {
+                    width: 600,
+                    height: 400,
+                    sizes: "(min-width: 768px) 33vw, 50vw",
+                    className:
+                      "h-52 w-full object-cover transition duration-500 group-hover:scale-105 sm:h-64",
+                    boxClass: "h-52 sm:h-64",
+                  })}
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-4 pb-3 pt-10">
+                    <p className="text-sm font-bold text-white">{group.eventName}</p>
+                    <p className="mt-0.5 flex items-center gap-1 text-[11px] text-[#e0b83f]">
+                      <BookOpen size={12} /> {pages} {pages === 1 ? "page" : "pages"} · tap to open
                     </p>
-                  )}
-                </div>
-              </button>
-            ))}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
@@ -405,7 +390,7 @@ export default function Gallery() {
                       </p>
                       <span className="shrink-0 text-[11px] text-[#d4af37]">
                         {onPoster
-                          ? "Event poster"
+                          ? "Cover"
                           : `Photo ${bookPage - posterOffset + 1} of ${activeBook.items.length}`}
                       </span>
                     </div>

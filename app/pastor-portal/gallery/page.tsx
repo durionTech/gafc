@@ -102,8 +102,15 @@ export default function PastorGalleryPage() {
       return;
     }
 
+    const hasCover = items.some(
+      (item) => item.is_banner && item.event_name?.trim() === cleanEvent
+    );
+    if (!bannerFile && !hasCover) {
+      alert("Please choose a Cover image. It is the only picture shown outside the album.");
+      return;
+    }
     if (!bannerFile && momentFiles.length === 0) {
-      alert("Please select a Banner image or at least one Event Moment photo.");
+      alert("Please select at least one Event photo.");
       return;
     }
 
@@ -202,8 +209,7 @@ export default function PastorGalleryPage() {
           Manage Event Gallery Books
         </h1>
         <p className="mt-1 text-sm text-gray-500">
-          Add an event banner first, followed by multiple related event photos
-          that flip like book pages.
+          Choose a cover image first, then the event photos. Visitors see only the cover; clicking it opens the album, and the photos turn like book pages.
         </p>
       </div>
 
@@ -238,12 +244,12 @@ export default function PastorGalleryPage() {
           <div className="rounded-xl border border-[#8b1e1e]/20 bg-[#faf8f2] p-4 sm:p-5 space-y-4">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#8b1e1e]">
               <Sparkles size={15} />
-              <span>1. Event Banner Image (Book First Page)</span>
+              <span>1. Cover Image (shown on the website)</span>
             </div>
 
             <div>
               <label htmlFor="gallery-bannerTitle" className="mb-1.5 block text-xs font-semibold text-[#151512]">
-                Banner Title (Optional)
+                Cover Title (Optional)
               </label>
               <input id="gallery-bannerTitle"
                 type="text"
@@ -257,8 +263,8 @@ export default function PastorGalleryPage() {
             <label className="focus-within:ring-2 focus-within:ring-[#8b1e1e] flex cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#8b1e1e]/40 bg-white p-5 text-sm font-semibold text-[#151512] hover:bg-[#fffaf0] transition">
               <Upload size={19} className="text-[#8b1e1e]" />
               {bannerFile
-                ? `Banner: ${bannerFile.name}`
-                : "Choose Event Banner Photo"}
+                ? `Cover: ${bannerFile.name}`
+                : "Choose Cover Photo"}
               <input
                 type="file"
                 accept="image/*"
@@ -273,7 +279,7 @@ export default function PastorGalleryPage() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#85620f]">
                 <Images size={15} />
-                <span>2. Event Related Photos (Next Book Pages)</span>
+                <span>2. Event Photos (inside the album)</span>
               </div>
               {momentFiles.length > 0 && (
                 <span className="rounded-full bg-[#8b1e1e] px-2.5 py-0.5 text-[11px] font-bold text-white">
@@ -381,7 +387,7 @@ export default function PastorGalleryPage() {
                         : "bg-gray-100 text-gray-600"
                     }`}
                   >
-                    {item.is_banner ? "Banner (Page 1)" : "Moment Photo"}
+                    {item.is_banner ? "Cover" : "Moment Photo"}
                   </span>
                 </div>
                 <p className="mt-1.5 text-sm font-bold text-[#151512] truncate">
